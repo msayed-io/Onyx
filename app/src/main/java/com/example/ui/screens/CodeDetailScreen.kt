@@ -1,47 +1,47 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowForwardIos
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import com.example.ui.theme.SecondaryLabel
-import com.example.ui.theme.SystemBlue
-import com.example.ui.theme.SystemRed
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.crypto.TotpGenerator
 import com.example.model.OnyxAccount
-import com.example.ui.components.CountdownRing
 import com.example.ui.components.CapsuleCloseButton
-import com.example.ui.components.FloatingHeaderCapsule
-import com.example.ui.components.TopVignetteOverlay
 import com.example.ui.components.CardShape
+import com.example.ui.components.FloatingHeaderCapsule
+import com.example.ui.components.OnyxAtmosphericBackground
+import com.example.ui.components.OnyxCodeTimerGlow
+import com.example.ui.components.TopVignetteOverlay
+import com.example.ui.components.onyxCardSurface
+import com.example.ui.components.onyxHeaderContentTopPadding
 import com.example.ui.theme.*
 
 @Composable
@@ -67,57 +67,62 @@ fun CodeDetailScreen(
     val remainingSeconds = TotpGenerator.getRemainingSeconds(account.period, currentTimeSeconds)
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .background(SystemBackground)
+        OnyxAtmosphericBackground(
+            modifier = modifier,
+            topGlowIntensity = 1.05f
         ) {
+            val topPadding = onyxHeaderContentTopPadding(16.dp)
+            var contentAreaWidthPx by remember { mutableFloatStateOf(0f) }
             // Scrollable Content
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(top = 96.dp, bottom = 32.dp, start = 24.dp, end = 24.dp),
+                    .navigationBarsPadding()
+                    .padding(top = topPadding, bottom = 32.dp, start = 24.dp, end = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Big 220dp Circular Countdown Ring
+                // Hero Timer Area (keeps exact 220dp footprint; ring replaced by digit glow + elliptical halo)
                 Box(
-                    modifier = Modifier.size(220.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onSizeChanged { contentAreaWidthPx = it.width.toFloat() },
                     contentAlignment = Alignment.Center
                 ) {
-                    CountdownRing(
-                        remainingSeconds = remainingSeconds,
-                        period = account.period,
-                        size = 220.dp,
-                        strokeWidth = 3.5.dp,
-                        showNumberInside = false
-                    )
-
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally
+                    Box(
+                        modifier = Modifier.size(220.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        val codeFontSize = if (account.digits >= 8) 38.sp else 46.sp
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                OnyxCodeTimerGlow(
+                                    accountKey = account.id,
+                                    formattedCode = formattedCode,
+                                    remainingSeconds = remainingSeconds,
+                                    period = account.period,
+                                    fontSize = codeFontSize,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.sp,
+                                    showHeroGlow = true,
+                                    heroGlowWidthPx = contentAreaWidthPx
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
                             Text(
-                                text = formattedCode,
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 28.sp,
-                                letterSpacing = 1.sp,
-                                color = Label
+                                text = "$remainingSeconds ثانية",
+                                fontFamily = ThmanyahSerifTextFamily,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 14.sp,
+                                color = SecondaryLabel
                             )
                         }
-
-                        Spacer(modifier = Modifier.height(6.dp))
-
-                        Text(
-                            text = "$remainingSeconds ثانية",
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.Normal,
-                            fontSize = 13.sp,
-                            color = SecondaryLabel
-                        )
                     }
                 }
 
@@ -132,12 +137,12 @@ fun CodeDetailScreen(
                     Box(
                         modifier = Modifier
                             .size(36.dp)
-                            .background(TertiarySystemBackground, RoundedCornerShape(8.dp)),
+                            .background(TertiarySystemBackground, OnyxShapes.InnerBadge),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = account.badgeLetter,
-                            fontFamily = InterFontFamily,
+                            fontFamily = ThmanyahSerifDisplayFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 16.sp,
                             color = Label
@@ -150,14 +155,14 @@ fun CodeDetailScreen(
                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                             Text(
                                 text = account.issuer,
-                                fontFamily = InterFontFamily,
+                                fontFamily = ThmanyahSansFamily,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 17.sp,
                                 color = Label
                             )
                             Text(
                                 text = account.accountName,
-                                fontFamily = InterFontFamily,
+                                fontFamily = ThmanyahSerifTextFamily,
                                 fontWeight = FontWeight.Normal,
                                 fontSize = 13.sp,
                                 color = SecondaryLabel
@@ -177,8 +182,8 @@ fun CodeDetailScreen(
                         .height(48.dp),
                     shape = RoundedCornerShape(percent = 50),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = SystemBlue,
-                        contentColor = Label
+                        containerColor = OnyxAccent,
+                        contentColor = OnOnyxAccent
                     ),
                     elevation = ButtonDefaults.buttonElevation(0.dp)
                 ) {
@@ -187,15 +192,17 @@ fun CodeDetailScreen(
                             imageVector = if (isCopied) Icons.Outlined.Check else Icons.Outlined.ContentCopy,
                             contentDescription = null,
                             modifier = Modifier.size(19.dp),
-                            tint = if (isCopied) SystemGreen else Label
+                            tint = OnOnyxAccent
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = if (isCopied) "تم النسخ" else "نسخ الرمز",
-                            fontFamily = InterFontFamily,
+                            fontFamily = ThmanyahSansFamily,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 17.sp,
-                            color = Label
+                            color = OnOnyxAccent,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -217,20 +224,23 @@ fun CodeDetailScreen(
                 ) {
                     Text(
                         text = "تعديل",
-                        fontFamily = InterFontFamily,
+                        fontFamily = ThmanyahSansFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 17.sp,
-                        color = Label
+                        color = Label,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
 
                 Spacer(modifier = Modifier.height(32.dp))
 
-                // Grouped iOS Details Card
+                // Grouped Details Card
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = "تفاصيل",
-                        fontFamily = InterFontFamily,
+                        fontFamily = ThmanyahSerifTextFamily,
+                        fontWeight = FontWeight.Medium,
                         fontSize = 13.sp,
                         color = SecondaryLabel,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
@@ -239,7 +249,7 @@ fun CodeDetailScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(SecondarySystemBackground, CardShape)
+                            .onyxCardSurface(CardShape)
                     ) {
                         DetailRow(label = "النوع", value = "TOTP · ${account.algorithm}", isCode = true)
                         HorizontalDivider(thickness = 0.5.dp, color = Separator, modifier = Modifier.padding(horizontal = 16.dp))
@@ -269,10 +279,12 @@ fun CodeDetailScreen(
                 ) {
                     Text(
                         text = "حذف الحساب",
-                        fontFamily = InterFontFamily,
+                        fontFamily = ThmanyahSansFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 17.sp,
-                        color = SystemRed
+                        color = SystemRed,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
 
@@ -285,23 +297,23 @@ fun CodeDetailScreen(
                     containerColor = SecondarySystemBackground,
                     shape = CardShape,
                     title = {
-                        Text(text = "حذف ${account.issuer}؟", fontFamily = InterFontFamily, fontWeight = FontWeight.Bold, color = Label)
+                        Text(text = "حذف ${account.issuer}؟", fontFamily = ThmanyahSerifDisplayFamily, fontWeight = FontWeight.Bold, color = Label)
                     },
                     text = {
                         Text(
                             text = "سيُحذف هذا الحساب نهائياً من Onyx. تأكد أن لديك طريقة أخرى لتسجيل الدخول أو نسخة احتياطية قبل المتابعة.",
-                            fontFamily = InterFontFamily,
+                            fontFamily = ThmanyahSerifTextFamily,
                             color = SecondaryLabel
                         )
                     },
                     confirmButton = {
                         TextButton(onClick = { showDeleteConfirm = false; onDelete() }, modifier = Modifier.testTag("detail_delete_confirm")) {
-                            Text(text = "حذف", fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, color = SystemRed)
+                            Text(text = "حذف", fontFamily = ThmanyahSansFamily, fontWeight = FontWeight.SemiBold, color = SystemRed)
                         }
                     },
                     dismissButton = {
                         TextButton(onClick = { showDeleteConfirm = false }) {
-                            Text(text = "إلغاء", fontFamily = InterFontFamily, color = SystemBlue)
+                            Text(text = "إلغاء", fontFamily = ThmanyahSansFamily, color = OnyxAccent)
                         }
                     }
                 )
@@ -338,19 +350,24 @@ private fun DetailRow(
     ) {
         Text(
             text = label,
-            fontFamily = InterFontFamily,
+            fontFamily = ThmanyahSansFamily,
             fontWeight = FontWeight.Normal,
             fontSize = 16.sp,
-            color = Label
+            color = Label,
+            maxLines = 1,
+            softWrap = false
         )
 
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Text(
                 text = value,
-                fontFamily = if (isCode) JetBrainsMonoFontFamily else InterFontFamily,
+                fontFamily = if (isCode) ThmanyahSansFamily else ThmanyahSerifTextFamily,
                 fontWeight = FontWeight.Normal,
                 fontSize = 15.sp,
-                color = SecondaryLabel
+                color = SecondaryLabel,
+                maxLines = 1,
+                softWrap = false,
+                style = if (isCode) TextStyle(fontFeatureSettings = "tnum") else TextStyle.Default
             )
         }
     }

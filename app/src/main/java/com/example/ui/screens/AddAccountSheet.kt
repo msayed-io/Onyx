@@ -29,28 +29,27 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.theme.InterFontFamily
+import com.example.ui.components.ConfigureEdgeToEdgeDialogWindow
+import com.example.ui.components.OnyxHorizontalText
+import com.example.ui.components.onyxCardSurface
 import com.example.ui.theme.Label
+import com.example.ui.theme.OnyxAccent
+import com.example.ui.theme.OnyxShapes
 import com.example.ui.theme.SecondaryLabel
 import com.example.ui.theme.SecondarySystemBackground
 import com.example.ui.theme.Separator
-import com.example.ui.theme.SystemBlue
 import com.example.ui.theme.TertiaryLabel
 import com.example.ui.theme.TertiarySystemBackground
+import com.example.ui.theme.ThmanyahSansFamily
+import com.example.ui.theme.ThmanyahSerifDisplayFamily
+import com.example.ui.theme.ThmanyahSerifTextFamily
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,13 +66,13 @@ fun AddAccountSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+        shape = OnyxShapes.BottomSheet,
         containerColor = SecondarySystemBackground,
         tonalElevation = 0.dp,
         dragHandle = {
             Box(
                 modifier = Modifier
-                    .padding(top = 10.dp, bottom = 4.dp)
+                    .padding(top = 12.dp, bottom = 4.dp)
                     .width(36.dp)
                     .height(5.dp)
                     .background(SecondaryLabel, CircleShape)
@@ -81,34 +80,36 @@ fun AddAccountSheet(
         },
         modifier = modifier
     ) {
-        HideStatusBarInDialogWindow()
+        ConfigureEdgeToEdgeDialogWindow()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp, vertical = 8.dp)
         ) {
             // Sheet Header
-            Text(
+            OnyxHorizontalText(
                 text = "إضافة حساب",
-                fontFamily = InterFontFamily,
+                fontFamily = ThmanyahSerifDisplayFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 21.sp,
+                fontSize = 22.sp,
+                minFontSize = 17.sp,
                 color = Label
             )
-            Text(
+            OnyxHorizontalText(
                 text = "اختر طريقة إضافة الرمز",
-                fontFamily = InterFontFamily,
+                fontFamily = ThmanyahSerifTextFamily,
                 fontWeight = FontWeight.Normal,
                 fontSize = 14.sp,
+                minFontSize = 12.sp,
                 color = SecondaryLabel,
                 modifier = Modifier.padding(top = 4.dp, bottom = 18.dp)
             )
 
-            // Grouped Options List Container (Elevated 2: TertiarySystemBackground)
+            // Grouped Options Container with smooth capsule-aligned continuous corners
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(TertiarySystemBackground, RoundedCornerShape(14.dp))
+                    .onyxCardSurface(OnyxShapes.SheetOptionGroup, elevated = true)
             ) {
                 SheetOptionRow(
                     icon = Icons.Outlined.QrCodeScanner,
@@ -123,7 +124,7 @@ fun AddAccountSheet(
                 HorizontalDivider(
                     thickness = 0.5.dp,
                     color = Separator,
-                    modifier = Modifier.padding(horizontal = 14.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 )
 
                 SheetOptionRow(
@@ -139,7 +140,7 @@ fun AddAccountSheet(
                 HorizontalDivider(
                     thickness = 0.5.dp,
                     color = Separator,
-                    modifier = Modifier.padding(horizontal = 14.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 )
 
                 SheetOptionRow(
@@ -155,7 +156,7 @@ fun AddAccountSheet(
                 HorizontalDivider(
                     thickness = 0.5.dp,
                     color = Separator,
-                    modifier = Modifier.padding(horizontal = 14.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 )
 
                 SheetOptionRow(
@@ -181,16 +182,18 @@ fun AddAccountSheet(
                 shape = RoundedCornerShape(percent = 50),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = TertiarySystemBackground,
-                    contentColor = SystemBlue
+                    contentColor = OnyxAccent
                 ),
                 elevation = ButtonDefaults.buttonElevation(0.dp)
             ) {
                 Text(
                     text = "إلغاء",
-                    fontFamily = InterFontFamily,
+                    fontFamily = ThmanyahSansFamily,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 17.sp,
-                    color = SystemBlue
+                    color = OnyxAccent,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
 
@@ -211,32 +214,36 @@ private fun SheetOptionRow(
             .testTag(testTag)
             .fillMaxWidth()
             .clickable { onClick() }
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 18.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 8.dp)
         ) {
             Box(
                 modifier = Modifier
                     .size(34.dp)
-                    .background(SecondarySystemBackground, RoundedCornerShape(8.dp)),
+                    .onyxCardSurface(CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = SystemBlue,
-                    modifier = Modifier.size(20.dp)
+                    tint = OnyxAccent,
+                    modifier = Modifier.size(18.dp)
                 )
             }
             Spacer(modifier = Modifier.width(14.dp))
-            Text(
+            OnyxHorizontalText(
                 text = title,
-                fontFamily = InterFontFamily,
+                fontFamily = ThmanyahSansFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 16.sp,
+                minFontSize = 13.sp,
                 color = Label
             )
         }
@@ -247,19 +254,5 @@ private fun SheetOptionRow(
             tint = TertiaryLabel,
             modifier = Modifier.size(20.dp)
         )
-    }
-}
-
-/** The sheet is hosted in a separate Dialog window; mirror the Activity's hidden status bar there. */
-@Composable
-private fun HideStatusBarInDialogWindow() {
-    val view = LocalView.current
-    SideEffect {
-        val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        WindowInsetsControllerCompat(window, window.decorView).apply {
-            hide(WindowInsetsCompat.Type.statusBars())
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        }
     }
 }

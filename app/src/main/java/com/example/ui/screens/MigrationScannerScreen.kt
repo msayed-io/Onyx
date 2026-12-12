@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -60,12 +61,15 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.example.camera.QrScannerEngine
 import com.example.ui.components.CapsuleCloseButton
 import com.example.ui.components.FloatingHeaderCapsule
-import com.example.ui.theme.InterFontFamily
+import com.example.ui.components.OnyxAtmosphericBackground
+import com.example.ui.components.onyxCardSurface
 import com.example.ui.theme.Label
+import com.example.ui.theme.OnOnyxAccent
+import com.example.ui.theme.OnyxAccent
 import com.example.ui.theme.SecondaryLabel
-import com.example.ui.theme.SecondarySystemBackground
-import com.example.ui.theme.SystemBackground
-import com.example.ui.theme.SystemBlue
+import com.example.ui.theme.ThmanyahSansFamily
+import com.example.ui.theme.ThmanyahSerifDisplayFamily
+import com.example.ui.theme.ThmanyahSerifTextFamily
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
@@ -151,6 +155,7 @@ fun MigrationScannerScreen(
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
                             .padding(horizontal = 24.dp)
                             .padding(bottom = 150.dp)
                             .background(SystemRed.copy(alpha = 0.92f), RoundedCornerShape(16.dp))
@@ -158,7 +163,7 @@ fun MigrationScannerScreen(
                     ) {
                         Text(
                             text = msg,
-                            fontFamily = InterFontFamily,
+                            fontFamily = ThmanyahSansFamily,
                             fontSize = 14.sp,
                             color = Color.White,
                             textAlign = TextAlign.Center
@@ -196,24 +201,24 @@ fun MigrationScannerScreen(
                             val h = size.height
 
                             // Top Right
-                            drawLine(SystemBlue, Offset(w - cornerLen, 0f), Offset(w - radius, 0f), stroke)
-                            drawLine(SystemBlue, Offset(w, radius), Offset(w, cornerLen), stroke)
-                            drawArc(SystemBlue, useCenter = false, startAngle = 270f, sweepAngle = 90f, topLeft = Offset(w - radius*2, 0f), size = androidx.compose.ui.geometry.Size(radius*2, radius*2), style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke))
+                            drawLine(OnyxAccent, Offset(w - cornerLen, 0f), Offset(w - radius, 0f), stroke)
+                            drawLine(OnyxAccent, Offset(w, radius), Offset(w, cornerLen), stroke)
+                            drawArc(OnyxAccent, useCenter = false, startAngle = 270f, sweepAngle = 90f, topLeft = Offset(w - radius*2, 0f), size = androidx.compose.ui.geometry.Size(radius*2, radius*2), style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke))
 
                             // Top Left
-                            drawLine(SystemBlue, Offset(radius, 0f), Offset(cornerLen, 0f), stroke)
-                            drawLine(SystemBlue, Offset(0f, radius), Offset(0f, cornerLen), stroke)
-                            drawArc(SystemBlue, useCenter = false, startAngle = 180f, sweepAngle = 90f, topLeft = Offset(0f, 0f), size = androidx.compose.ui.geometry.Size(radius*2, radius*2), style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke))
+                            drawLine(OnyxAccent, Offset(radius, 0f), Offset(cornerLen, 0f), stroke)
+                            drawLine(OnyxAccent, Offset(0f, radius), Offset(0f, cornerLen), stroke)
+                            drawArc(OnyxAccent, useCenter = false, startAngle = 180f, sweepAngle = 90f, topLeft = Offset(0f, 0f), size = androidx.compose.ui.geometry.Size(radius*2, radius*2), style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke))
 
                             // Bottom Right
-                            drawLine(SystemBlue, Offset(w - cornerLen, h), Offset(w - radius, h), stroke)
-                            drawLine(SystemBlue, Offset(w, h - radius), Offset(w, h - cornerLen), stroke)
-                            drawArc(SystemBlue, useCenter = false, startAngle = 0f, sweepAngle = 90f, topLeft = Offset(w - radius*2, h - radius*2), size = androidx.compose.ui.geometry.Size(radius*2, radius*2), style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke))
+                            drawLine(OnyxAccent, Offset(w - cornerLen, h), Offset(w - radius, h), stroke)
+                            drawLine(OnyxAccent, Offset(w, h - radius), Offset(w, h - cornerLen), stroke)
+                            drawArc(OnyxAccent, useCenter = false, startAngle = 0f, sweepAngle = 90f, topLeft = Offset(w - radius*2, h - radius*2), size = androidx.compose.ui.geometry.Size(radius*2, radius*2), style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke))
 
                             // Bottom Left
-                            drawLine(SystemBlue, Offset(radius, h), Offset(cornerLen, h), stroke)
-                            drawLine(SystemBlue, Offset(0f, h - radius), Offset(0f, h - cornerLen), stroke)
-                            drawArc(SystemBlue, useCenter = false, startAngle = 90f, sweepAngle = 90f, topLeft = Offset(0f, h - radius*2), size = androidx.compose.ui.geometry.Size(radius*2, radius*2), style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke))
+                            drawLine(OnyxAccent, Offset(radius, h), Offset(cornerLen, h), stroke)
+                            drawLine(OnyxAccent, Offset(0f, h - radius), Offset(0f, h - cornerLen), stroke)
+                            drawArc(OnyxAccent, useCenter = false, startAngle = 90f, sweepAngle = 90f, topLeft = Offset(0f, h - radius*2), size = androidx.compose.ui.geometry.Size(radius*2, radius*2), style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke))
                         }
 
                         val laserY = 16.dp + (228.dp * laserOffsetRatio)
@@ -223,8 +228,8 @@ fun MigrationScannerScreen(
                                 .padding(horizontal = 10.dp)
                                 .offset(y = laserY - 130.dp)
                                 .height(2.5.dp)
-                                .shadow(8.dp, CircleShape, spotColor = SystemBlue)
-                                .background(SystemBlue, CircleShape)
+                                .shadow(8.dp, CircleShape, spotColor = OnyxAccent)
+                                .background(OnyxAccent, CircleShape)
                         )
                     }
 
@@ -234,13 +239,14 @@ fun MigrationScannerScreen(
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
                         .padding(bottom = 32.dp, start = 24.dp, end = 24.dp)
-                        .background(SecondarySystemBackground.copy(alpha = 0.92f), RoundedCornerShape(percent = 50))
+                        .onyxCardSurface(RoundedCornerShape(percent = 50), elevated = true)
                         .padding(horizontal = 18.dp, vertical = 12.dp)
                 ) {
                     Text(
                         text = "امسح رمز «تصدير الحسابات» من Google Authenticator",
-                        fontFamily = InterFontFamily,
+                        fontFamily = ThmanyahSerifTextFamily,
                         fontSize = 13.sp,
                         color = Label,
                         textAlign = TextAlign.Center
@@ -248,38 +254,42 @@ fun MigrationScannerScreen(
                 }
             }
         } else {
-            Box(
-                modifier = modifier
-                    .fillMaxSize()
-                    .background(SystemBackground),
-                contentAlignment = Alignment.Center
+            OnyxAtmosphericBackground(
+                modifier = modifier,
+                topGlowIntensity = 1.0f
             ) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.padding(24.dp)
                 ) {
                     Text(
                         text = "الكاميرا مطلوبة لمسح رموز QR",
-                        fontFamily = InterFontFamily,
-                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = ThmanyahSerifDisplayFamily,
+                        fontWeight = FontWeight.Bold,
                         fontSize = 18.sp,
                         color = Label
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = "يرجى السماح بالوصول للكاميرا لمسح الرموز بأمان على جهازك",
-                        fontFamily = InterFontFamily,
+                        fontFamily = ThmanyahSerifTextFamily,
                         fontSize = 14.sp,
-                        color = SecondaryLabel
+                        color = SecondaryLabel,
+                        textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(24.dp))
                     Button(
                         onClick = { cameraPermissionState.launchPermissionRequest() },
                         shape = RoundedCornerShape(percent = 50),
-                        colors = ButtonDefaults.buttonColors(containerColor = SystemBlue)
+                        colors = ButtonDefaults.buttonColors(containerColor = OnyxAccent, contentColor = OnOnyxAccent)
                     ) {
-                        Text(text = "منح الإذن", fontFamily = InterFontFamily, color = Label)
+                        Text(text = "منح الإذن", fontFamily = ThmanyahSansFamily, color = OnOnyxAccent)
                     }
+                }
                 }
             }
         }

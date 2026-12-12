@@ -28,12 +28,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.crypto.TotpGenerator
 import com.example.model.OnyxAccount
-import com.example.ui.components.CountdownRing
 import com.example.ui.components.AccountCodeCard
+import com.example.ui.components.CardShape
 import com.example.ui.components.CopiedToast
 import com.example.ui.components.FloatingHeaderCapsule
+import com.example.ui.components.OnyxAtmosphericBackground
 import com.example.ui.components.TopVignetteOverlay
-import com.example.ui.components.CardShape
+import com.example.ui.components.onyxCardSurface
+import com.example.ui.components.onyxHeaderContentTopPadding
 import com.example.ui.theme.*
 
 @Composable
@@ -59,16 +61,20 @@ fun SearchScreen(
     }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .background(SystemBackground)
+        OnyxAtmosphericBackground(
+            modifier = modifier,
+            topGlowIntensity = 1.0f
         ) {
+            val topPadding = onyxHeaderContentTopPadding(12.dp)
             // Scrollable Content
             LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = 96.dp, bottom = 32.dp, start = 16.dp, end = 16.dp)
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    top = topPadding,
+                    bottom = 32.dp,
+                    start = 16.dp,
+                    end = 16.dp
+                )
             ) {
                 // Search Bar Box
                 item {
@@ -81,7 +87,7 @@ fun SearchScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(44.dp)
-                                .background(SecondarySystemBackground, RoundedCornerShape(percent = 50))
+                                .onyxCardSurface(RoundedCornerShape(percent = 50))
                                 .padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -100,11 +106,11 @@ fun SearchScreen(
                                     onValueChange = onQueryChange,
                                     singleLine = true,
                                     textStyle = TextStyle(
-                                        fontFamily = InterFontFamily,
+                                        fontFamily = ThmanyahSansFamily,
                                         fontSize = 16.sp,
                                         color = Label
                                     ),
-                                    cursorBrush = SolidColor(SystemBlue),
+                                    cursorBrush = SolidColor(OnyxAccent),
                                     modifier = Modifier
                                         .testTag("search_input_field")
                                         .weight(1f),
@@ -112,7 +118,7 @@ fun SearchScreen(
                                         if (searchQuery.isEmpty()) {
                                             Text(
                                                 text = "بحث في الحسابات",
-                                                fontFamily = InterFontFamily,
+                                                fontFamily = ThmanyahSansFamily,
                                                 fontSize = 16.sp,
                                                 color = TertiaryLabel
                                             )
@@ -141,7 +147,7 @@ fun SearchScreen(
                 item {
                     Text(
                         text = "النتائج (${filtered.size})",
-                        fontFamily = InterFontFamily,
+                        fontFamily = ThmanyahSerifTextFamily,
                         fontWeight = FontWeight.Medium,
                         fontSize = 13.sp,
                         color = SecondaryLabel,
@@ -155,7 +161,7 @@ fun SearchScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(SecondarySystemBackground, CardShape)
+                            .onyxCardSurface(CardShape)
                     ) {
                         if (filtered.isEmpty()) {
                             Box(
@@ -166,7 +172,7 @@ fun SearchScreen(
                             ) {
                                 Text(
                                     text = if (searchQuery.isBlank()) "لا توجد حسابات مسجلة" else "لا توجد نتائج مطابقة لـ \"$searchQuery\"",
-                                    fontFamily = InterFontFamily,
+                                    fontFamily = ThmanyahSerifTextFamily,
                                     fontSize = 14.sp,
                                     color = SecondaryLabel
                                 )
@@ -209,7 +215,7 @@ fun SearchScreen(
                     Spacer(modifier = Modifier.height(20.dp))
                     Text(
                         text = "يتم توليد رموز التحقق محلياً على هذا الجهاز دون اتصال بالإنترنت.",
-                        fontFamily = InterFontFamily,
+                        fontFamily = ThmanyahSerifTextFamily,
                         fontSize = 12.sp,
                         color = TertiaryLabel,
                         lineHeight = 16.sp,
@@ -233,9 +239,10 @@ fun SearchScreen(
                 trailingIcon = {
                     Text(
                         text = "إلغاء",
-                        fontFamily = InterFontFamily,
-                        fontSize = 16.sp,
-                        color = SystemBlue,
+                        fontFamily = ThmanyahSansFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp,
+                        color = OnyxAccent,
                         modifier = Modifier
                             .testTag("search_cancel_button")
                             .clickable { onCancel() }

@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Fingerprint
@@ -35,13 +37,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.security.BiometricAuthenticator
 import com.example.security.findFragmentActivity
-import com.example.ui.components.OnyxEmblem
-import com.example.ui.theme.InterFontFamily
+import com.example.ui.components.OnyxAtmosphericBackground
+import com.example.ui.components.OnyxHeroLogo
+import com.example.ui.components.onyxCardSurface
 import com.example.ui.theme.Label
-import com.example.ui.theme.SecondarySystemBackground
-import com.example.ui.theme.SystemBackground
-import com.example.ui.theme.SystemBlue
+import com.example.ui.theme.OnyxAccent
 import com.example.ui.theme.SystemRed
+import com.example.ui.theme.ThmanyahSerifDisplayFamily
+import com.example.ui.theme.ThmanyahSerifTextFamily
 import kotlinx.coroutines.launch
 
 /**
@@ -81,40 +84,43 @@ fun LockScreen(
 
     LaunchedEffect(Unit) { requestUnlock() }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(SystemBackground)
+    OnyxAtmosphericBackground(
+        modifier = modifier,
+        topGlowIntensity = 1.1f,
+        hasLowerAmbientGlow = true
     ) {
         Column(
-            modifier = Modifier.align(Alignment.Center),
+            modifier = Modifier
+                .align(Alignment.Center)
+                .statusBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Box(modifier = Modifier.size(88.dp).scale(emblemScale.value), contentAlignment = Alignment.Center) {
-                OnyxEmblem(size = 76.dp, tint = SystemBlue, strokeWidth = 3.4f, showOuterRing = true)
+            Box(modifier = Modifier.size(96.dp).scale(emblemScale.value), contentAlignment = Alignment.Center) {
+                OnyxHeroLogo(size = 96.dp)
             }
             Spacer(modifier = Modifier.height(20.dp))
             Text(
                 text = "Onyx",
-                fontFamily = InterFontFamily,
-                fontWeight = FontWeight.Bold,
+                fontFamily = ThmanyahSerifDisplayFamily,
+                fontWeight = FontWeight.Black,
                 fontSize = 30.sp,
                 color = Label,
-                letterSpacing = (-0.5).sp
+                maxLines = 1
             )
         }
 
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
                 .padding(bottom = 56.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             errorMessage?.let { msg ->
                 Text(
                     text = msg,
-                    fontFamily = InterFontFamily,
+                    fontFamily = ThmanyahSerifTextFamily,
                     fontSize = 12.sp,
                     color = SystemRed,
                     textAlign = TextAlign.Center,
@@ -126,12 +132,12 @@ fun LockScreen(
                 modifier = Modifier
                     .testTag("biometric_unlock_button")
                     .size(64.dp)
-                    .background(SecondarySystemBackground, CircleShape)
+                    .onyxCardSurface(shape = CircleShape, elevated = true)
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Fingerprint,
                     contentDescription = "فتح",
-                    tint = SystemBlue,
+                    tint = OnyxAccent,
                     modifier = Modifier.size(30.dp)
                 )
             }

@@ -33,10 +33,8 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -47,17 +45,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import com.example.ui.components.CapsuleCloseButton
 import com.example.ui.components.CardShape
+import com.example.ui.components.ConfigureEdgeToEdgeDialogWindow
 import com.example.ui.components.FloatingHeaderCapsule
+import com.example.ui.components.OnyxAtmosphericBackground
+import com.example.ui.components.OnyxHorizontalText
 import com.example.ui.components.TopVignetteOverlay
+import com.example.ui.components.onyxCardSurface
+import com.example.ui.components.onyxHeaderContentTopPadding
 import com.example.ui.theme.*
-import com.example.viewmodel.OnyxViewModel
 import com.example.vault.VaultFolderManager
+import com.example.viewmodel.OnyxViewModel
 
 /**
  * Backup screen — everything here is REAL:
@@ -106,23 +105,28 @@ fun BackupSyncScreen(
     }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .background(SystemBackground)
+        OnyxAtmosphericBackground(
+            modifier = modifier,
+            topGlowIntensity = 1.0f
         ) {
+            val topPadding = onyxHeaderContentTopPadding(16.dp)
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(top = 96.dp, bottom = 32.dp, start = 16.dp, end = 16.dp)
+                    .navigationBarsPadding()
+                    .padding(top = topPadding, bottom = 32.dp, start = 16.dp, end = 16.dp)
             ) {
-                Text(
+                OnyxHorizontalText(
                     text = "رموزك محفوظة على هذا الجهاز · $accountsCount حساب",
-                    fontFamily = InterFontFamily,
+                    fontFamily = ThmanyahSerifTextFamily,
+                    fontWeight = FontWeight.Normal,
                     fontSize = 15.sp,
+                    minFontSize = 12.sp,
                     color = SecondaryLabel,
-                    modifier = Modifier.padding(start = 8.dp, bottom = 16.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 8.dp, bottom = 16.dp)
                 )
 
                 // ---- Folder ----
@@ -130,7 +134,7 @@ fun BackupSyncScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(SecondarySystemBackground, CardShape)
+                        .onyxCardSurface(CardShape)
                 ) {
                     ActionRow(
                         icon = Icons.Outlined.Folder,
@@ -156,7 +160,7 @@ fun BackupSyncScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(SecondarySystemBackground, CardShape)
+                        .onyxCardSurface(CardShape)
                 ) {
                     ActionRow(
                         icon = Icons.Outlined.Lock,
@@ -180,15 +184,15 @@ fun BackupSyncScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(SecondarySystemBackground, CardShape)
+                        .onyxCardSurface(CardShape)
                         .padding(16.dp),
                     verticalAlignment = Alignment.Top
                 ) {
-                    Icon(Icons.Outlined.Lock, null, tint = SystemBlue, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Outlined.Lock, null, tint = OnyxAccent, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
                         text = "المفتاح يُشتق من كلمة مرورك (PBKDF2 · 200 ألف تكرار) ولا يُحفظ في أي مكان. بدونها لا يمكن لأحد — ولا Onyx — فتح الملف.",
-                        fontFamily = InterFontFamily,
+                        fontFamily = ThmanyahSerifTextFamily,
                         fontSize = 13.sp,
                         color = SecondaryLabel,
                         lineHeight = 19.sp
@@ -267,13 +271,13 @@ private fun ActionRow(
             Box(
                 modifier = Modifier
                     .size(36.dp)
-                    .background(TertiarySystemBackground, RoundedCornerShape(10.dp)),
+                    .background(TertiarySystemBackground, OnyxShapes.InnerBadge),
                 contentAlignment = Alignment.Center
             ) { Icon(icon, null, tint = Label, modifier = Modifier.size(20.dp)) }
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = title, fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = Label)
-                Text(text = subtitle, fontFamily = InterFontFamily, fontSize = 13.sp, color = SecondaryLabel)
+                OnyxHorizontalText(text = title, fontFamily = ThmanyahSansFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = Label, minFontSize = 13.sp)
+                Text(text = subtitle, fontFamily = ThmanyahSerifTextFamily, fontSize = 13.sp, color = SecondaryLabel)
             }
         }
         Spacer(modifier = Modifier.width(8.dp))
@@ -285,7 +289,7 @@ private fun ActionRow(
 private fun SectionHeader(title: String) {
     Text(
         text = title,
-        fontFamily = InterFontFamily,
+        fontFamily = ThmanyahSerifTextFamily,
         fontSize = 13.sp,
         fontWeight = FontWeight.Medium,
         color = SecondaryLabel,
@@ -303,20 +307,20 @@ private fun OnyxSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+        shape = OnyxShapes.BottomSheet,
         containerColor = SecondarySystemBackground,
         tonalElevation = 0.dp,
         dragHandle = {
             Box(
                 modifier = Modifier
-                    .padding(top = 10.dp, bottom = 4.dp)
+                    .padding(top = 12.dp, bottom = 4.dp)
                     .width(36.dp)
                     .height(5.dp)
                     .background(SecondaryLabel, CircleShape)
             )
         }
     ) {
-        HideStatusBarInThisDialog()
+        ConfigureEdgeToEdgeDialogWindow()
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             Column(
                 modifier = Modifier
@@ -331,10 +335,10 @@ private fun OnyxSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.()
 
 @Composable
 private fun SheetTitle(title: String, subtitle: String) {
-    Text(text = title, fontFamily = InterFontFamily, fontWeight = FontWeight.Bold, fontSize = 21.sp, color = Label)
+    OnyxHorizontalText(text = title, fontFamily = ThmanyahSerifDisplayFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = Label, minFontSize = 17.sp)
     Text(
         text = subtitle,
-        fontFamily = InterFontFamily,
+        fontFamily = ThmanyahSerifTextFamily,
         fontSize = 14.sp,
         color = SecondaryLabel,
         modifier = Modifier.padding(top = 4.dp, bottom = 18.dp)
@@ -353,7 +357,7 @@ private fun PasswordField(
         modifier = Modifier
             .fillMaxWidth()
             .height(50.dp)
-            .background(TertiarySystemBackground, RoundedCornerShape(percent = 50))
+            .onyxCardSurface(RoundedCornerShape(percent = 50), elevated = true)
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -362,8 +366,8 @@ private fun PasswordField(
                 value = value,
                 onValueChange = onValueChange,
                 singleLine = true,
-                textStyle = TextStyle(fontFamily = JetBrainsMonoFontFamily, fontSize = 16.sp, color = Label),
-                cursorBrush = SolidColor(SystemBlue),
+                textStyle = TextStyle(fontFamily = ThmanyahSansFamily, fontSize = 16.sp, color = Label),
+                cursorBrush = SolidColor(OnyxAccent),
                 visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 modifier = Modifier
@@ -371,7 +375,7 @@ private fun PasswordField(
                     .testTag(testTag),
                 decorationBox = { inner ->
                     if (value.isEmpty()) {
-                        Text(placeholder, fontFamily = InterFontFamily, fontSize = 15.sp, color = TertiaryLabel)
+                        Text(placeholder, fontFamily = ThmanyahSansFamily, fontSize = 15.sp, color = TertiaryLabel)
                     }
                     inner()
                 }
@@ -399,14 +403,14 @@ private fun PrimaryButton(label: String, enabled: Boolean, testTag: String, onCl
             .height(50.dp),
         shape = RoundedCornerShape(percent = 50),
         colors = ButtonDefaults.buttonColors(
-            containerColor = SystemBlue,
-            contentColor = Color.White,
-            disabledContainerColor = SystemBlue.copy(alpha = 0.35f),
-            disabledContentColor = Color.White.copy(alpha = 0.7f)
+            containerColor = OnyxAccent,
+            contentColor = OnOnyxAccent,
+            disabledContainerColor = OnyxAccent.copy(alpha = 0.35f),
+            disabledContentColor = OnOnyxAccent.copy(alpha = 0.65f)
         ),
         elevation = ButtonDefaults.buttonElevation(0.dp)
     ) {
-        Text(text = label, fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+        Text(text = label, fontFamily = ThmanyahSansFamily, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
     }
 }
 
@@ -418,10 +422,10 @@ private fun SecondaryButton(label: String, onClick: () -> Unit) {
             .fillMaxWidth()
             .height(48.dp),
         shape = RoundedCornerShape(percent = 50),
-        colors = ButtonDefaults.buttonColors(containerColor = TertiarySystemBackground, contentColor = SystemBlue),
+        colors = ButtonDefaults.buttonColors(containerColor = TertiarySystemBackground, contentColor = OnyxAccent),
         elevation = ButtonDefaults.buttonElevation(0.dp)
     ) {
-        Text(text = label, fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = SystemBlue)
+        Text(text = label, fontFamily = ThmanyahSansFamily, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = OnyxAccent)
     }
 }
 
@@ -447,7 +451,7 @@ private fun PasswordSheet(
             if (confirm.isNotEmpty() && confirm != pwd) {
                 Text(
                     text = "كلمتا المرور غير متطابقتين",
-                    fontFamily = InterFontFamily,
+                    fontFamily = ThmanyahSansFamily,
                     fontSize = 12.sp,
                     color = SystemRed,
                     modifier = Modifier.padding(start = 12.dp, top = 6.dp)
@@ -479,8 +483,10 @@ private fun ImportSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(132.dp)
-                .background(TertiarySystemBackground, CardShape)
-                .border(1.dp, if (pickedUri != null) SystemBlue else Separator, CardShape)
+                .onyxCardSurface(CardShape, elevated = true)
+                .then(
+                    if (pickedUri != null) Modifier.border(1.dp, OnyxAccent, CardShape) else Modifier
+                )
                 .clickable { onPickFile() }
                 .testTag("import_pick_file"),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -489,13 +495,13 @@ private fun ImportSheet(
             Icon(
                 imageVector = if (pickedUri != null) Icons.Outlined.Check else Icons.Outlined.UploadFile,
                 contentDescription = null,
-                tint = SystemBlue,
+                tint = OnyxAccent,
                 modifier = Modifier.size(30.dp)
             )
             Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = fileName ?: "اضغط لاختيار الملف",
-                fontFamily = InterFontFamily,
+                fontFamily = ThmanyahSansFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 15.sp,
                 color = Label,
@@ -503,7 +509,7 @@ private fun ImportSheet(
                 maxLines = 1
             )
             if (pickedUri == null) {
-                Text(text = "Onyx Vault · .ox", fontFamily = InterFontFamily, fontSize = 12.sp, color = TertiaryLabel)
+                Text(text = "Onyx Vault · .ox", fontFamily = ThmanyahSerifTextFamily, fontSize = 12.sp, color = TertiaryLabel)
             }
         }
 
@@ -541,33 +547,20 @@ private fun ResultSheet(result: OnyxViewModel.VaultResult, onDismiss: () -> Unit
             Spacer(modifier = Modifier.height(14.dp))
             Text(
                 text = if (success) "تم بنجاح" else "لم تكتمل العملية",
-                fontFamily = InterFontFamily,
+                fontFamily = ThmanyahSerifDisplayFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 20.sp,
                 color = Label
             )
             Text(
                 text = message,
-                fontFamily = InterFontFamily,
+                fontFamily = ThmanyahSerifTextFamily,
                 fontSize = 14.sp,
                 color = SecondaryLabel,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 6.dp, bottom = 20.dp)
             )
             PrimaryButton("حسناً", true, "vault_result_ok", onDismiss)
-        }
-    }
-}
-
-@Composable
-private fun HideStatusBarInThisDialog() {
-    val view = LocalView.current
-    SideEffect {
-        val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        WindowInsetsControllerCompat(window, window.decorView).apply {
-            hide(WindowInsetsCompat.Type.statusBars())
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
     }
 }

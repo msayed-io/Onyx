@@ -31,13 +31,15 @@ import androidx.compose.ui.unit.sp
 import com.example.crypto.TotpGenerator
 import com.example.model.OnyxAccount
 import com.example.ui.components.AccountCodeCard
-import com.example.ui.components.OnyxEmblem
-import com.example.ui.components.CopiedToast
-import com.example.ui.components.CountdownRing
-import com.example.ui.components.FloatingBottomNavCapsule
-import com.example.ui.components.FloatingCapsuleHeader
-import com.example.ui.components.TopVignetteOverlay
 import com.example.ui.components.CardShape
+import com.example.ui.components.CopiedToast
+import com.example.ui.components.FloatingCapsuleHeader
+import com.example.ui.components.OnyxAtmosphericBackground
+import com.example.ui.components.OnyxEmblem
+import com.example.ui.components.OnyxHorizontalText
+import com.example.ui.components.TopVignetteOverlay
+import com.example.ui.components.onyxCardSurface
+import com.example.ui.components.onyxHeaderContentTopPadding
 import com.example.ui.theme.*
 
 @Composable
@@ -52,36 +54,36 @@ fun MainScreen(
     onAccountClick: (OnyxAccount) -> Unit,
     onCopyCode: (OnyxAccount) -> Unit,
     onSearchClick: () -> Unit,
-    onSettingsClick: () -> Unit,
-    onScanQrClick: () -> Unit,
     onAddClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .background(SystemBackground)
+        OnyxAtmosphericBackground(
+            modifier = modifier,
+            topGlowIntensity = 1.05f
         ) {
+            val topPadding = onyxHeaderContentTopPadding(16.dp)
             // The list scrolls beneath the floating header and the bottom controls.
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
-                    top = 96.dp,
+                    top = topPadding,
                     bottom = 208.dp,
                     start = 16.dp,
                     end = 16.dp
                 )
             ) {
                 item {
-                    Text(
+                    OnyxHorizontalText(
                         text = "رموز التحقق",
-                        fontFamily = InterFontFamily,
+                        fontFamily = ThmanyahSerifDisplayFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 28.sp,
+                        minFontSize = 18.sp,
                         color = Label,
-                        letterSpacing = (-0.5).sp,
-                        modifier = Modifier.padding(bottom = 8.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 8.dp)
                     )
                 }
 
@@ -94,13 +96,16 @@ fun MainScreen(
                         in 3..10 -> "${accounts.size} حسابات"
                         else -> "${accounts.size} حساب"
                     }
-                    Text(
+                    OnyxHorizontalText(
                         text = "$countLabel · تمت المزامنة منذ دقيقتين",
-                        fontFamily = InterFontFamily,
+                        fontFamily = ThmanyahSerifTextFamily,
                         fontWeight = FontWeight.Normal,
                         fontSize = 13.sp,
+                        minFontSize = 11.sp,
                         color = SecondaryLabel,
-                        modifier = Modifier.padding(bottom = 12.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 12.dp)
                     )
                 }
 
@@ -115,7 +120,7 @@ fun MainScreen(
                         ) {
                             Text(
                                 text = "لا توجد حسابات مسجلة. انقر على + لإضافة حسابك الأول.",
-                                fontFamily = InterFontFamily,
+                                fontFamily = ThmanyahSerifTextFamily,
                                 fontSize = 15.sp,
                                 color = SecondaryLabel
                             )
@@ -126,7 +131,7 @@ fun MainScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(SecondarySystemBackground, CardShape)
+                                .onyxCardSurface(CardShape)
                         ) {
                             accounts.forEachIndexed { index, account ->
                                 val code = TotpGenerator.generateTotpOrNull(
@@ -179,10 +184,10 @@ fun MainScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        OnyxEmblem(size = 20.dp, tint = SystemBlue, strokeWidth = 3f)
+                        OnyxEmblem(size = 20.dp, tint = Label, strokeWidth = 3.2f)
                         Text(
                             text = "Onyx",
-                            fontFamily = InterFontFamily,
+                            fontFamily = ThmanyahSerifDisplayFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp,
                             color = Label
@@ -209,8 +214,8 @@ fun MainScreen(
             FloatingActionButton(
                 onClick = onAddClick,
                 shape = CircleShape,
-                containerColor = SystemBlue,
-                contentColor = Color.White,
+                containerColor = OnyxAccent,
+                contentColor = OnOnyxAccent,
                 elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp),
                 modifier = Modifier
                     .testTag("fab_add_account")
@@ -223,21 +228,12 @@ fun MainScreen(
                     imageVector = Icons.Outlined.Add,
                     contentDescription = "إضافة حساب جديد",
                     modifier = Modifier.size(28.dp),
-                    tint = Color.White
+                    tint = OnOnyxAccent
                 )
             }
 
             CopiedToast(
                 visible = copiedCodeId != null,
-                modifier = Modifier.align(Alignment.BottomCenter)
-            )
-
-            // Floating Bottom Navigation Capsule (zIndex = 40)
-            FloatingBottomNavCapsule(
-                currentTab = 0,
-                onAuthClick = {},
-                onScanClick = onScanQrClick,
-                onSettingsClick = onSettingsClick,
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
         }

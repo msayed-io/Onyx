@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Onyx · الرمز هو التايمر</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--c:#e0661e;--e:#ff9a57;--low:#ff4d6a;--hi:#fff;--lo:rgba(245,237,231,.3);--bg:#130e0c;--card:#1a1310;--tx:#f5ede7;--mu:#a2948a;--ln:rgba(255,255,255,.07);--p:1}
+:root.low{--c:var(--low);--e:#ff6b82;--hi:#ffe3e7}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;background:#0b0807;color:var(--tx);font:400 15px/1.5 "IBM Plex Sans Arabic",system-ui,sans-serif;display:flex;flex-wrap:wrap;gap:28px;justify-content:center;align-items:flex-start;padding:28px 16px}
+.col{width:min(100%,390px)}
+.cap{color:var(--mu);font-size:13px;margin:0 10px 10px}
+.screen{position:relative;height:700px;overflow:hidden;border-radius:38px;padding:22px 20px;border:1px solid var(--ln);background:radial-gradient(120% 50% at 50% 0,#5a2810 0,#1a0f0a 45%,var(--bg) 78%)}
+.num{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--c);outline-offset:3px}
+
+/* ===== المكوّن الموحّد: الرمز نفسه هو التايمر =====
+   1) الأرقام المنقضي وقتها تخفت من اليسار والمتبقي يبقى ساطعاً.
+   2) على حافة الخفوت وهج ناعم دافئ يتحرك مع الأرقام (طبقة ::before).
+   3) عند التجديد: الرمز الجديد يظهر خافتاً ثم يُشحن من اليسار لليمين.
+   4) آخر 5 ثواني: الحافة تحمرّ والرمز يتنفس بهدوء. */
+.otp{--P:calc(var(--p)*125% - 8%);--bl:9px;position:relative;isolation:isolate;display:inline-block;white-space:nowrap;font-weight:500;letter-spacing:.02em;color:transparent;
+  background:linear-gradient(to left,var(--hi) 0,var(--hi) calc(var(--P) - 18%),var(--e) calc(var(--P) - 2%),var(--lo) calc(var(--P) + 5%),var(--lo) 100%);
+  -webkit-background-clip:text;background-clip:text}
+.otp::before{content:attr(data-t);position:absolute;inset:0;z-index:-1;color:transparent;pointer-events:none;opacity:.75;filter:blur(var(--bl));
+  background:linear-gradient(to left,transparent 0,transparent calc(var(--P) - 26%),var(--e) calc(var(--P) - 4%),transparent calc(var(--P) + 8%));
+  -webkit-background-clip:text;background-clip:text}
+.low .otp{animation:breathe 1s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.72}}
+
+/* ===== شاشة القائمة ===== */
+h1{font-size:30px;font-weight:600;margin:70px 6px 4px}
+.sub{color:var(--mu);font-size:14px;margin:0 6px 24px}
+.list{border-radius:28px;background:var(--card);border:1px solid rgba(224,102,30,.22);overflow:hidden}
+.row{display:flex;align-items:center;gap:14px;padding:20px;cursor:pointer;transition:background .2s;position:relative}
+.row+.row::before{content:"";position:absolute;top:0;inset-inline:20px;height:1px;background:var(--ln)}
+.row:hover,.row.on{background:rgba(224,102,30,.07)}
+.av{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:500 20px Georgia,serif;background:#2a1c15;border:1px solid rgba(224,102,30,.25)}
+.nm{flex:1;font-weight:500;font-size:16px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .otp{font-size:25px;--bl:6px}
+
+/* ===== شاشة الرمز ===== */
+.top{display:flex;justify-content:space-between;align-items:center}
+.pill{height:44px;padding:0 22px;border-radius:22px;background:#150f0c;border:1px solid var(--ln);display:grid;place-items:center;font-weight:500}
+.back{width:44px;padding:0;color:#e0661e;font-size:20px}
+.hero{position:relative;text-align:center;padding:110px 0 80px}
+.hero::before{content:"";position:absolute;inset:50px -10px auto;height:240px;opacity:calc(.3 + .7*var(--p));background:radial-gradient(closest-side,color-mix(in srgb,var(--c) 16%,transparent),transparent)}
+.hero>*{position:relative}
+.big{font-size:clamp(46px,14vw,60px);line-height:1.1;font-weight:600;--bl:14px}
+.left{margin-top:18px;color:var(--mu);font-size:15px}
+.left .sec{color:var(--tx);font-weight:500;font-variant-numeric:tabular-nums}
+.low .left .sec{color:var(--low)}
+.who{display:flex;align-items:center;gap:14px;margin:0 4px 26px}
+.who .av{width:50px;height:50px;border-radius:16px}
+.who small{display:block;color:var(--mu);font-size:13px;direction:ltr;text-align:right}
+.copy{width:100%;height:60px;border-radius:30px;background:#d95f1a;color:#fff;font-weight:600;font-size:17px;transition:transform .15s,filter .2s}
+.copy:hover{filter:brightness(1.08)}.copy:active{transform:scale(.98)}
+.toast{position:absolute;inset-inline:0;bottom:36px;margin:auto;width:max-content;padding:10px 20px;border-radius:20px;background:#2a1c15;border:1px solid var(--ln);opacity:0;transform:translateY(8px);transition:.3s;pointer-events:none}
+.toast.show{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.low .otp{animation:none}}
+</style>
+</head>
+<body>
+
+<div class="col">
+  <p class="cap">القائمة</p>
+  <div class="screen">
+    <h1>رموز التحقق</h1>
+    <p class="sub">4 حسابات · تتجدد كل 30 ثانية</p>
+    <div class="list" id="list"></div>
+  </div>
+</div>
+
+<div class="col">
+  <p class="cap">صفحة الرمز (نفس المكوّن بحجم أكبر)</p>
+  <div class="screen">
+    <div class="top"><button class="pill back" aria-label="رجوع">‹</button><div class="pill">الرمز</div></div>
+    <div class="hero" role="timer">
+      <span class="otp big num" id="big"></span>
+      <p class="left">تنتهي بعد <span class="sec"></span> ثانية</p>
+    </div>
+    <div class="who"><span class="av" id="dav"></span><div><b id="dnm"></b><small id="dem"></small></div></div>
+    <button class="copy" id="copy">نسخ الرمز</button>
+    <div class="toast" id="toast">تم نسخ الرمز</div>
+  </div>
+</div>
+
+<script>
+const A=[
+ {n:'mohamed',e:'mohamed43182511sayed@gmail.com',s:'a1',l:'M'},
+ {n:'Vercel',e:'team@vercel.app',s:'b2',l:'V'},
+ {n:'GitHub',e:'dev@github.com',s:'c3',l:'G'},
+ {n:'Google',e:'me@gmail.com',s:'d4',l:'G'}
+];
+const $=s=>document.querySelector(s),R=document.documentElement,P=30000,REFILL=900;
+const still=matchMedia('(prefers-reduced-motion: reduce)');
+let cur=0,step=-1,sec=-1,born=0;
+
+/* تجريبي: استبدل gen بحساب TOTP الحقيقي عندك */
+const gen=(s,t)=>{let h=2166136261;for(const c of s+t){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return String((h>>>0)%1e6).padStart(6,'0')};
+const fmt=c=>c.slice(0,3)+' · '+c.slice(3);
+const put=(el,t)=>{el.textContent=t;el.dataset.t=t};
+
+$('#list').innerHTML=A.map((a,i)=>`<div class="row" data-i="${i}" tabindex="0"><span class="av">${a.l}</span><span class="nm">${a.n}</span><span class="otp num" data-c="${i}"></span></div>`).join('');
+
+function detail(){
+  const a=A[cur];
+  $('#dav').textContent=a.l;$('#dnm').textContent=a.n;$('#dem').textContent=a.e;
+  put($('#big'),fmt(gen(a.s,step)));
+  document.querySelectorAll('.row').forEach((r,i)=>r.classList.toggle('on',i===cur));
+}
+function codes(){
+  A.forEach((a,i)=>put($(`[data-c="${i}"]`),fmt(gen(a.s,step))));
+  detail();
+}
+function tick(now){
+  const t=Date.now(),r=P-t%P,s=Math.ceil(r/1000),st=Math.floor(t/P);
+  if(st!==step){step=st;born=now;codes()}
+  let p=r/P;
+  if(still.matches)p=s*1000/P;
+  else{const k=Math.min(1,(now-born)/REFILL);p*=1-Math.pow(1-k,3)}   /* شحن الرمز الجديد */
+  R.style.setProperty('--p',p.toFixed(4));
+  if(s!==sec){sec=s;$('.sec').textContent=s;R.classList.toggle('low',s<=5)}
+  requestAnimationFrame(tick);
+}
+const pick=e=>{const r=e.target.closest('.row');if(r){cur=+r.dataset.i;detail()}};
+$('#list').addEventListener('click',pick);
+$('#list').addEventListener('keydown',e=>{if(e.key==='Enter')pick(e)});
+$('#copy').onclick=()=>{
+  try{navigator.clipboard.writeText(gen(A[cur].s,step)).catch(()=>{})}catch(_){}
+  const t=$('#toast');t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1600);
+};
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

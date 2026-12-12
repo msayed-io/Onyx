@@ -21,8 +21,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.example.ui.theme.OnyxAccent
 import com.example.ui.theme.SystemGray4
-import com.example.ui.theme.SystemGreen
 
 @Composable
 fun IosSwitch(
@@ -32,7 +32,7 @@ fun IosSwitch(
     testTag: String = "ios_switch"
 ) {
     val trackColor by animateColorAsState(
-        targetValue = if (checked) SystemGreen else SystemGray4,
+        targetValue = if (checked) OnyxAccent else SystemGray4,
         animationSpec = tween(durationMillis = 200),
         label = "ios_switch_track"
     )

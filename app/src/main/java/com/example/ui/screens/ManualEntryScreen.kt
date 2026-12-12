@@ -1,15 +1,14 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,7 +18,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
@@ -47,21 +45,23 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.components.CapsuleCloseButton
-import com.example.ui.components.FloatingHeaderCapsule
-import com.example.ui.components.TopVignetteOverlay
-import com.example.ui.components.CardShape
 import com.example.model.OnyxAccount
-import com.example.ui.theme.InterFontFamily
-import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.components.CapsuleCloseButton
+import com.example.ui.components.CardShape
+import com.example.ui.components.FloatingHeaderCapsule
+import com.example.ui.components.OnyxAtmosphericBackground
+import com.example.ui.components.TopVignetteOverlay
+import com.example.ui.components.onyxCardSurface
+import com.example.ui.components.onyxHeaderContentTopPadding
 import com.example.ui.theme.Label
+import com.example.ui.theme.OnOnyxAccent
+import com.example.ui.theme.OnyxAccent
 import com.example.ui.theme.SecondaryLabel
-import com.example.ui.theme.SecondarySystemBackground
 import com.example.ui.theme.Separator
-import com.example.ui.theme.SystemBackground
-import com.example.ui.theme.SystemBlue
 import com.example.ui.theme.SystemRed
 import com.example.ui.theme.TertiaryLabel
+import com.example.ui.theme.ThmanyahSansFamily
+import com.example.ui.theme.ThmanyahSerifTextFamily
 
 @Composable
 fun ManualEntryScreen(
@@ -85,21 +85,22 @@ fun ManualEntryScreen(
     val canSave = issuer.isNotBlank() && accountName.isNotBlank() && secretKey.isNotBlank()
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .background(SystemBackground)
+        OnyxAtmosphericBackground(
+            modifier = modifier,
+            topGlowIntensity = 1.0f
         ) {
+            val topPadding = onyxHeaderContentTopPadding(16.dp)
             // Scrollable Content - padded to avoid overlapping floating capsules
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(top = 96.dp, bottom = 32.dp, start = 16.dp, end = 16.dp)
+                    .navigationBarsPadding()
+                    .padding(top = topPadding, bottom = 32.dp, start = 16.dp, end = 16.dp)
             ) {
                 Text(
                     text = if (isEdit) "عدّل بيانات الحساب ثم احفظ" else "أدخل بيانات حسابك يدوياً",
-                    fontFamily = InterFontFamily,
+                    fontFamily = ThmanyahSerifTextFamily,
                     fontSize = 15.sp,
                     color = SecondaryLabel,
                     modifier = Modifier.padding(start = 8.dp, bottom = 16.dp)
@@ -108,7 +109,8 @@ fun ManualEntryScreen(
                 // Section 1: بيانات الحساب
                 Text(
                     text = "بيانات الحساب",
-                    fontFamily = InterFontFamily,
+                    fontFamily = ThmanyahSerifTextFamily,
+                    fontWeight = FontWeight.Medium,
                     fontSize = 13.sp,
                     color = SecondaryLabel,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
@@ -117,7 +119,7 @@ fun ManualEntryScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(SecondarySystemBackground, CardShape)
+                        .onyxCardSurface(CardShape)
                 ) {
                     // Issuer Row
                     Row(
@@ -129,7 +131,7 @@ fun ManualEntryScreen(
                     ) {
                         Text(
                             text = "الجهة",
-                            fontFamily = InterFontFamily,
+                            fontFamily = ThmanyahSansFamily,
                             fontSize = 16.sp,
                             color = Label,
                             modifier = Modifier.width(76.dp)
@@ -139,11 +141,11 @@ fun ManualEntryScreen(
                             onValueChange = { issuer = it },
                             singleLine = true,
                             textStyle = TextStyle(
-                                fontFamily = InterFontFamily,
+                                fontFamily = ThmanyahSansFamily,
                                 fontSize = 16.sp,
                                 color = Label
                             ),
-                            cursorBrush = SolidColor(SystemBlue),
+                            cursorBrush = SolidColor(OnyxAccent),
                             modifier = Modifier
                                 .testTag("input_issuer")
                                 .weight(1f)
@@ -162,7 +164,7 @@ fun ManualEntryScreen(
                     ) {
                         Text(
                             text = "الحساب",
-                            fontFamily = InterFontFamily,
+                            fontFamily = ThmanyahSansFamily,
                             fontSize = 16.sp,
                             color = Label,
                             modifier = Modifier.width(76.dp)
@@ -173,16 +175,16 @@ fun ManualEntryScreen(
                                 onValueChange = { accountName = it },
                                 singleLine = true,
                                 textStyle = TextStyle(
-                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontFamily = ThmanyahSansFamily,
                                     fontSize = 15.sp,
                                     color = Label
                                 ),
-                                cursorBrush = SolidColor(SystemBlue),
+                                cursorBrush = SolidColor(OnyxAccent),
                                 modifier = Modifier
                                     .testTag("input_account_name")
                                     .weight(1f),
                                 decorationBox = { inner ->
-                                    if (accountName.isEmpty()) Text(text = "name@email.com", fontFamily = JetBrainsMonoFontFamily, fontSize = 14.sp, color = TertiaryLabel)
+                                    if (accountName.isEmpty()) Text(text = "name@email.com", fontFamily = ThmanyahSansFamily, fontSize = 14.sp, color = TertiaryLabel)
                                     inner()
                                 }
                             )
@@ -201,7 +203,7 @@ fun ManualEntryScreen(
                     ) {
                         Text(
                             text = "المفتاح",
-                            fontFamily = InterFontFamily,
+                            fontFamily = ThmanyahSansFamily,
                             fontSize = 16.sp,
                             color = Label,
                             modifier = Modifier.width(76.dp)
@@ -213,17 +215,17 @@ fun ManualEntryScreen(
                                 singleLine = true,
                                 visualTransformation = if (isSecretVisible) VisualTransformation.None else PasswordVisualTransformation(),
                                 textStyle = TextStyle(
-                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontFamily = ThmanyahSansFamily,
                                     fontSize = 14.sp,
                                     letterSpacing = 1.sp,
                                     color = Label
                                 ),
-                                cursorBrush = SolidColor(SystemBlue),
+                                cursorBrush = SolidColor(OnyxAccent),
                                 modifier = Modifier
                                     .testTag("input_secret_key")
                                     .weight(1f),
                                 decorationBox = { inner ->
-                                    if (secretKey.isEmpty()) Text(text = "Base32 key", fontFamily = JetBrainsMonoFontFamily, fontSize = 14.sp, color = TertiaryLabel)
+                                    if (secretKey.isEmpty()) Text(text = "Base32 key", fontFamily = ThmanyahSansFamily, fontSize = 14.sp, color = TertiaryLabel)
                                     inner()
                                 }
                             )
@@ -247,7 +249,8 @@ fun ManualEntryScreen(
                 // Section 2: الإعدادات المتقدمة
                 Text(
                     text = "الإعدادات المتقدمة",
-                    fontFamily = InterFontFamily,
+                    fontFamily = ThmanyahSerifTextFamily,
+                    fontWeight = FontWeight.Medium,
                     fontSize = 13.sp,
                     color = SecondaryLabel,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
@@ -256,7 +259,7 @@ fun ManualEntryScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(SecondarySystemBackground, CardShape)
+                        .onyxCardSurface(CardShape)
                 ) {
                     // Type Row
                     Row(
@@ -267,8 +270,8 @@ fun ManualEntryScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(text = "النوع", fontFamily = InterFontFamily, fontSize = 16.sp, color = Label)
-                        Text(text = "TOTP", fontFamily = JetBrainsMonoFontFamily, fontSize = 15.sp, color = SecondaryLabel)
+                        Text(text = "النوع", fontFamily = ThmanyahSansFamily, fontSize = 16.sp, color = Label)
+                        Text(text = "TOTP", fontFamily = ThmanyahSansFamily, fontSize = 15.sp, color = SecondaryLabel)
                     }
 
                     HorizontalDivider(thickness = 0.5.dp, color = Separator, modifier = Modifier.padding(horizontal = 16.dp))
@@ -289,9 +292,9 @@ fun ManualEntryScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(text = "الخوارزمية", fontFamily = InterFontFamily, fontSize = 16.sp, color = Label)
+                        Text(text = "الخوارزمية", fontFamily = ThmanyahSansFamily, fontSize = 16.sp, color = Label)
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(text = algorithm, fontFamily = JetBrainsMonoFontFamily, fontSize = 15.sp, color = SystemBlue)
+                            Text(text = algorithm, fontFamily = ThmanyahSansFamily, fontSize = 15.sp, color = OnyxAccent)
                             Icon(imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = null, tint = SecondaryLabel, modifier = Modifier.size(18.dp))
                         }
                     }
@@ -308,8 +311,8 @@ fun ManualEntryScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(text = "الأرقام", fontFamily = InterFontFamily, fontSize = 16.sp, color = Label)
-                        Text(text = "$digits", fontFamily = JetBrainsMonoFontFamily, fontSize = 15.sp, color = SystemBlue)
+                        Text(text = "الأرقام", fontFamily = ThmanyahSansFamily, fontSize = 16.sp, color = Label)
+                        Text(text = "$digits", fontFamily = ThmanyahSansFamily, fontSize = 15.sp, color = OnyxAccent, style = TextStyle(fontFeatureSettings = "tnum"))
                     }
 
                     HorizontalDivider(thickness = 0.5.dp, color = Separator, modifier = Modifier.padding(horizontal = 16.dp))
@@ -331,8 +334,8 @@ fun ManualEntryScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(text = "الفترة", fontFamily = InterFontFamily, fontSize = 16.sp, color = Label)
-                        Text(text = "$period ثانية", fontFamily = JetBrainsMonoFontFamily, fontSize = 15.sp, color = SystemBlue)
+                        Text(text = "الفترة", fontFamily = ThmanyahSansFamily, fontSize = 16.sp, color = Label)
+                        Text(text = "$period ثانية", fontFamily = ThmanyahSansFamily, fontSize = 15.sp, color = OnyxAccent, style = TextStyle(fontFeatureSettings = "tnum"))
                     }
                 }
 
@@ -341,7 +344,7 @@ fun ManualEntryScreen(
                 errorMessage?.let { msg ->
                     Text(
                         text = msg,
-                        fontFamily = InterFontFamily,
+                        fontFamily = ThmanyahSansFamily,
                         fontSize = 13.sp,
                         color = SystemRed,
                         modifier = Modifier
@@ -352,7 +355,7 @@ fun ManualEntryScreen(
 
                 Text(
                     text = "يُخزَّن المفتاح مشفّراً على هذا الجهاز عبر Android Keystore ولا يغادره.",
-                    fontFamily = InterFontFamily,
+                    fontFamily = ThmanyahSerifTextFamily,
                     fontSize = 12.sp,
                     color = TertiaryLabel,
                     lineHeight = 16.sp,
@@ -363,7 +366,7 @@ fun ManualEntryScreen(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                // Bottom CTA Button - inside scroll for consistency with other capsule screens
+                // Bottom CTA Button
                 Button(
                     onClick = {
                         errorMessage = onSave(issuer, accountName, secretKey, algorithm, digits, period)
@@ -375,19 +378,21 @@ fun ManualEntryScreen(
                         .height(50.dp),
                     shape = RoundedCornerShape(percent = 50),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = SystemBlue,
-                        contentColor = Label,
-                        disabledContainerColor = SystemBlue.copy(alpha = 0.35f),
-                        disabledContentColor = Label.copy(alpha = 0.6f)
+                        containerColor = OnyxAccent,
+                        contentColor = OnOnyxAccent,
+                        disabledContainerColor = OnyxAccent.copy(alpha = 0.35f),
+                        disabledContentColor = OnOnyxAccent.copy(alpha = 0.6f)
                     ),
                     elevation = ButtonDefaults.buttonElevation(0.dp)
                 ) {
                     Text(
                         text = if (isEdit) "حفظ التعديلات" else "إضافة الحساب",
-                        fontFamily = InterFontFamily,
+                        fontFamily = ThmanyahSansFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 17.sp,
-                        color = Label
+                        color = OnOnyxAccent,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
 
@@ -397,7 +402,7 @@ fun ManualEntryScreen(
             // Top Vignette Overlay for smooth scrolling behind floating header
             TopVignetteOverlay()
 
-            // Floating Top Header Capsule - NEW CAPSULE SYSTEM
+            // Floating Top Header Capsule
             FloatingHeaderCapsule(
                 title = if (isEdit) "تعديل الحساب" else "حساب جديد",
                 trailingIcon = {

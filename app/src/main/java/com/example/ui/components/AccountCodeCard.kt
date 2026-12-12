@@ -40,13 +40,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.OnyxAccount
-import com.example.ui.theme.InterFontFamily
-import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.Label
-import com.example.ui.theme.SecondarySystemBackground
-import com.example.ui.theme.SystemOrange
-import com.example.ui.theme.SystemRed
-import com.example.ui.theme.TertiarySystemBackground
+import com.example.ui.theme.ThmanyahSansFamily
+import com.example.ui.theme.ThmanyahSerifDisplayFamily
 
 /**
  * Lean account row: badge · issuer · code · countdown. No buttons, no e-mail.
@@ -69,11 +65,6 @@ fun AccountCodeCard(
         animationSpec = tween(120),
         label = "card_press"
     )
-    val codeColor = when {
-        remainingSeconds <= 1 -> SystemRed
-        remainingSeconds <= 5 -> SystemOrange
-        else -> Label
-    }
 
     Row(
         modifier = modifier
@@ -100,12 +91,12 @@ fun AccountCodeCard(
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .background(TertiarySystemBackground, CircleShape),
+                    .onyxCardSurface(shape = CircleShape, elevated = true),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = account.badgeLetter,
-                    fontFamily = InterFontFamily,
+                    fontFamily = ThmanyahSerifDisplayFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
                     color = Label
@@ -117,7 +108,7 @@ fun AccountCodeCard(
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Text(
                     text = account.issuer,
-                    fontFamily = InterFontFamily,
+                    fontFamily = ThmanyahSansFamily,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 16.sp,
                     color = Label,
@@ -128,35 +119,22 @@ fun AccountCodeCard(
 
         Spacer(modifier = Modifier.width(12.dp))
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Text(
-                    text = formattedCode,
-                    fontFamily = JetBrainsMonoFontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 21.sp,
-                    letterSpacing = 1.sp,
-                    color = codeColor,
-                    maxLines = 1
-                )
-            }
-
-            CountdownRing(
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            OnyxCodeTimerGlow(
+                accountKey = account.id,
+                formattedCode = formattedCode,
                 remainingSeconds = remainingSeconds,
                 period = account.period,
-                size = 30.dp,
-                strokeWidth = 2.6.dp
+                fontSize = 21.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp
             )
         }
     }
 }
 
 /**
- * Apple-style minimal confirmation: a small dark pill with plain text (no icon, no emoji),
- * sliding up from the bottom. Visibility is driven by the caller (e.g. `copiedCodeId != null`).
+ * Minimal confirmation pill with plain text sliding up from the bottom.
  */
 @Composable
 fun CopiedToast(
@@ -174,13 +152,13 @@ fun CopiedToast(
             modifier = Modifier
                 .navigationBarsPadding()
                 .padding(bottom = 92.dp)
-                .shadow(14.dp, CircleShape, ambientColor = Color.Black.copy(0.4f))
-                .background(SecondarySystemBackground, CircleShape)
+                .shadow(14.dp, CircleShape, ambientColor = Color.Black.copy(0.45f))
+                .onyxCardSurface(shape = CircleShape, elevated = true)
                 .padding(horizontal = 18.dp, vertical = 10.dp)
         ) {
             Text(
                 text = text,
-                fontFamily = InterFontFamily,
+                fontFamily = ThmanyahSansFamily,
                 fontWeight = FontWeight.Medium,
                 fontSize = 14.sp,
                 color = Label

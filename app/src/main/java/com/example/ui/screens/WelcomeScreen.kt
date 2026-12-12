@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,13 +30,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.components.OnyxEmblem
-import com.example.ui.theme.InterFontFamily
+import com.example.ui.components.OnyxAtmosphericBackground
+import com.example.ui.components.OnyxHeroLogo
+import com.example.ui.components.OnyxHorizontalText
 import com.example.ui.theme.Label
+import com.example.ui.theme.OnOnyxAccent
+import com.example.ui.theme.OnyxAccent
 import com.example.ui.theme.SecondaryLabel
-import com.example.ui.theme.SecondarySystemBackground
-import com.example.ui.theme.SystemBackground
-import com.example.ui.theme.SystemBlue
+import com.example.ui.theme.ThmanyahSansFamily
+import com.example.ui.theme.ThmanyahSerifDisplayFamily
+import com.example.ui.theme.ThmanyahSerifTextFamily
 
 @Composable
 fun WelcomeScreen(
@@ -44,15 +48,20 @@ fun WelcomeScreen(
     modifier: Modifier = Modifier
 ) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Column(
-            modifier = modifier
-                .fillMaxSize()
-                .background(SystemBackground)
-                .navigationBarsPadding()
-                .padding(horizontal = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+        OnyxAtmosphericBackground(
+            modifier = modifier,
+            topGlowIntensity = 1.1f,
+            hasLowerAmbientGlow = true
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
             Spacer(modifier = Modifier.height(24.dp))
 
             // Central Hero Content
@@ -61,31 +70,20 @@ fun WelcomeScreen(
                 verticalArrangement = Arrangement.Center,
                 modifier = Modifier.weight(1f)
             ) {
-                // Onyx Symbol
-                Box(
-                    modifier = Modifier
-                        .size(112.dp)
-                        .background(SecondarySystemBackground, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    OnyxEmblem(
-                        size = 56.dp,
-                        tint = SystemBlue,
-                        strokeWidth = 3.6f,
-                        showOuterRing = true
-                    )
-                }
+                // Onyx Hero Crest
+                OnyxHeroLogo(size = 112.dp)
 
                 Spacer(modifier = Modifier.height(32.dp))
 
                 // Title
-                Text(
+                OnyxHorizontalText(
                     text = "الثقة، بالأرقام.",
-                    fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.Bold,
+                    fontFamily = ThmanyahSerifDisplayFamily,
+                    fontWeight = FontWeight.Black,
                     fontSize = 34.sp,
+                    minFontSize = 22.sp,
                     color = Label,
-                    letterSpacing = (-0.5).sp
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
@@ -93,7 +91,7 @@ fun WelcomeScreen(
                 // Subtitle
                 Text(
                     text = "مصادقة محلية. بلا حسابات. بلا تحليلات.",
-                    fontFamily = InterFontFamily,
+                    fontFamily = ThmanyahSerifTextFamily,
                     fontWeight = FontWeight.Normal,
                     fontSize = 17.sp,
                     color = SecondaryLabel,
@@ -116,17 +114,17 @@ fun WelcomeScreen(
                         .height(50.dp),
                     shape = RoundedCornerShape(percent = 50),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = SystemBlue,
-                        contentColor = Label
+                        containerColor = OnyxAccent,
+                        contentColor = OnOnyxAccent
                     ),
                     elevation = ButtonDefaults.buttonElevation(0.dp)
                 ) {
                     Text(
                         text = "متابعة",
-                        fontFamily = InterFontFamily,
+                        fontFamily = ThmanyahSansFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 17.sp,
-                        color = Label
+                        color = OnOnyxAccent
                     )
                 }
 
@@ -134,24 +132,16 @@ fun WelcomeScreen(
 
                 Text(
                     text = "تخطي",
-                    fontFamily = InterFontFamily,
+                    fontFamily = ThmanyahSansFamily,
                     fontWeight = FontWeight.Medium,
                     fontSize = 16.sp,
-                    color = SystemBlue,
+                    color = OnyxAccent,
                     modifier = Modifier
                         .testTag("welcome_skip_button")
                         .clickable { onSkip() }
                         .padding(8.dp)
                 )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Box(
-                    modifier = Modifier
-                        .width(132.dp)
-                        .height(5.dp)
-                        .background(Color.White.copy(alpha = 0.35f), CircleShape)
-                )
+            }
             }
         }
     }

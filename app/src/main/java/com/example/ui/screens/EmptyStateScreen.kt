@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,69 +31,63 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.components.OnyxEmblem
-import com.example.ui.components.FloatingBottomNavCapsule
 import com.example.ui.components.FloatingCapsuleHeader
+import com.example.ui.components.OnyxAtmosphericBackground
+import com.example.ui.components.OnyxEmblem
+import com.example.ui.components.OnyxHeroLogo
+import com.example.ui.components.OnyxHorizontalText
 import com.example.ui.components.TopVignetteOverlay
-import com.example.ui.theme.InterFontFamily
+import com.example.ui.components.onyxHeaderContentTopPadding
 import com.example.ui.theme.Label
+import com.example.ui.theme.OnOnyxAccent
+import com.example.ui.theme.OnyxAccent
 import com.example.ui.theme.SecondaryLabel
 import com.example.ui.theme.SecondarySystemBackground
-import com.example.ui.theme.SystemBackground
-import com.example.ui.theme.SystemBlue
+import com.example.ui.theme.ThmanyahSansFamily
+import com.example.ui.theme.ThmanyahSerifDisplayFamily
+import com.example.ui.theme.ThmanyahSerifTextFamily
 
 @Composable
 fun EmptyStateScreen(
     onAddFirst: () -> Unit,
     onImport: () -> Unit,
-    onSettingsClick: () -> Unit,
-    onScanQrClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .background(SystemBackground)
+        OnyxAtmosphericBackground(
+            modifier = modifier,
+            topGlowIntensity = 1.1f,
+            hasLowerAmbientGlow = true
         ) {
+            val topPadding = onyxHeaderContentTopPadding(16.dp)
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(top = 96.dp, bottom = 128.dp)
+                    .navigationBarsPadding()
+                    .padding(top = topPadding, bottom = 128.dp)
                     .padding(horizontal = 32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(112.dp)
-                        .background(SecondarySystemBackground, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    OnyxEmblem(
-                        size = 54.dp,
-                        tint = SystemBlue,
-                        strokeWidth = 3.6f,
-                        showOuterRing = true
-                    )
-                }
+                OnyxHeroLogo(size = 112.dp)
 
                 Spacer(modifier = Modifier.height(28.dp))
 
-                Text(
+                OnyxHorizontalText(
                     text = "ابدأ برمز واحد",
-                    fontFamily = InterFontFamily,
+                    fontFamily = ThmanyahSerifDisplayFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 28.sp,
+                    minFontSize = 20.sp,
                     color = Label,
-                    letterSpacing = (-0.5).sp
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
                     text = "أضف حسابك الأول للبدء.",
-                    fontFamily = InterFontFamily,
+                    fontFamily = ThmanyahSerifTextFamily,
                     fontWeight = FontWeight.Normal,
                     fontSize = 17.sp,
                     color = SecondaryLabel
@@ -108,8 +103,8 @@ fun EmptyStateScreen(
                         .height(50.dp),
                     shape = RoundedCornerShape(percent = 50),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = SystemBlue,
-                        contentColor = Label
+                        containerColor = OnyxAccent,
+                        contentColor = OnOnyxAccent
                     ),
                     elevation = ButtonDefaults.buttonElevation(0.dp)
                 ) {
@@ -118,15 +113,17 @@ fun EmptyStateScreen(
                             imageVector = Icons.Outlined.Add,
                             contentDescription = null,
                             modifier = Modifier.size(20.dp),
-                            tint = Label
+                            tint = OnOnyxAccent
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "أضف حسابك الأول",
-                            fontFamily = InterFontFamily,
+                            fontFamily = ThmanyahSansFamily,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 17.sp,
-                            color = Label
+                            color = OnOnyxAccent,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -142,16 +139,18 @@ fun EmptyStateScreen(
                     shape = RoundedCornerShape(percent = 50),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = SecondarySystemBackground,
-                        contentColor = SystemBlue
+                        contentColor = OnyxAccent
                     ),
                     elevation = ButtonDefaults.buttonElevation(0.dp)
                 ) {
                     Text(
                         text = "استيراد خزنة Onyx (.ox)",
-                        fontFamily = InterFontFamily,
+                        fontFamily = ThmanyahSansFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 17.sp,
-                        color = SystemBlue
+                        color = OnyxAccent,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
@@ -168,10 +167,10 @@ fun EmptyStateScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        OnyxEmblem(size = 20.dp, tint = SystemBlue, strokeWidth = 3f)
+                        OnyxEmblem(size = 20.dp, tint = Label, strokeWidth = 3.2f)
                         Text(
                             text = "Onyx",
-                            fontFamily = InterFontFamily,
+                            fontFamily = ThmanyahSerifDisplayFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp,
                             color = Label
@@ -179,14 +178,6 @@ fun EmptyStateScreen(
                     }
                 },
                 modifier = Modifier.align(Alignment.TopCenter)
-            )
-
-            FloatingBottomNavCapsule(
-                currentTab = 0,
-                onAuthClick = {},
-                onScanClick = onScanQrClick,
-                onSettingsClick = onSettingsClick,
-                modifier = Modifier.align(Alignment.BottomCenter)
             )
         }
     }

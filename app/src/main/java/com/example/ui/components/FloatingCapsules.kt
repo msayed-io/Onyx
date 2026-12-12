@@ -1,45 +1,82 @@
 package com.example.ui.components
 
+import android.os.Build
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForwardIos
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.theme.InterFontFamily
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import com.example.ui.theme.Label
-import com.example.ui.theme.SecondaryLabel
-import com.example.ui.theme.SecondarySystemBackground
+import com.example.ui.theme.OnyxAccent
+import com.example.ui.theme.OnyxGlowDeep
+import com.example.ui.theme.OnyxShapes
 import com.example.ui.theme.SystemBackground
-import com.example.ui.theme.SystemBlue
+import com.example.ui.theme.ThmanyahSerifDisplayFamily
 
-private val CapsuleShape = RoundedCornerShape(percent = 50)
+private val CapsuleShape = OnyxShapes.Capsule
 
-/** Unified card shape: smooth 24dp corners on all four sides (never a pill). */
-val CardShape = RoundedCornerShape(24.dp)
+/** Unified Apple iOS 26/27 continuous squircle card shape (26dp G2 curvature). */
+val CardShape = OnyxShapes.Card
+
+/** Standard top content clearance beneath the visible status bar/cutout + 64dp floating header band. */
+@Composable
+fun onyxHeaderContentTopPadding(extra: Dp = 16.dp): Dp =
+    WindowInsets.statusBars
+        .union(WindowInsets.displayCutout)
+        .asPaddingValues()
+        .calculateTopPadding() + 64.dp + extra
+
+/** Configures bottom sheet / dialog windows for full edge-to-edge with visible white status bar icons. */
+@Composable
+fun ConfigureEdgeToEdgeDialogWindow() {
+    val view = LocalView.current
+    SideEffect {
+        val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isStatusBarContrastEnforced = false
+            window.isNavigationBarContrastEnforced = false
+        }
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            show(WindowInsetsCompat.Type.statusBars())
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
+    }
+}
 
 /**
  * Header made of a leading (start/right in RTL) capsule that carries the screen TITLE
  * together with an optional back/cancel icon, plus an optional trailing action capsule.
- * The title is never floated in the middle of the screen.
+ * Sits cleanly below the system status bar while the background glow flows behind the bar.
  */
 @Composable
 fun FloatingHeaderCapsule(
@@ -63,15 +100,14 @@ fun FloatingHeaderCapsule(
                     ) { leadingIcon() }
                     Spacer(modifier = Modifier.width(6.dp))
                 }
-                Text(
+                OnyxHorizontalText(
                     text = title,
-                    fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = ThmanyahSerifDisplayFamily,
+                    fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
                     color = Label,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 200.dp)
+                    minFontSize = 13.sp,
+                    modifier = Modifier.widthIn(max = 240.dp)
                 )
             }
         }
@@ -86,7 +122,6 @@ fun FloatingHeaderCapsule(
 
 /**
  * Unified close/back control: a perfect 48dp circle capsule with the iOS-style chevron.
- * Pass it as `trailingIcon` of [FloatingHeaderCapsule]. Padding is zero so the capsule stays circular.
  */
 @Composable
 fun CapsuleCloseButton(
@@ -105,7 +140,7 @@ fun CapsuleCloseButton(
         Icon(
             imageVector = Icons.AutoMirrored.Outlined.ArrowForwardIos,
             contentDescription = contentDescription,
-            tint = SystemBlue,
+            tint = OnyxAccent,
             modifier = Modifier.size(16.dp)
         )
     }
@@ -139,9 +174,13 @@ private fun FloatingHeaderFrame(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val topSafeInsets = WindowInsets.statusBars
+        .union(WindowInsets.displayCutout)
+        .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .windowInsetsPadding(topSafeInsets)
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .height(48.dp),
         content = content
@@ -160,8 +199,8 @@ private fun FloatingCapsuleSurface(
                 elevation = 18.dp,
                 shape = CapsuleShape,
                 clip = false,
-                ambientColor = Color.Black.copy(alpha = 0.40f),
-                spotColor = Color.Black.copy(alpha = 0.46f)
+                ambientColor = Color.Black.copy(alpha = 0.45f),
+                spotColor = Color.Black.copy(alpha = 0.55f)
             )
             .shadow(
                 elevation = 2.dp,
@@ -170,125 +209,65 @@ private fun FloatingCapsuleSurface(
                 ambientColor = Color.Black.copy(alpha = 0.56f),
                 spotColor = Color.Black.copy(alpha = 0.62f)
             )
-            .clip(CapsuleShape)
-            .background(SecondarySystemBackground, CapsuleShape)
-            .border(
-                width = 0.5.dp,
-                color = Color.White.copy(alpha = 0.08f),
-                shape = CapsuleShape
-            ),
+            .onyxCardSurface(shape = CapsuleShape, elevated = false),
         contentAlignment = Alignment.Center,
         content = content
     )
 }
 
 @Composable
-fun FloatingBottomNavCapsule(
-    currentTab: Int,
-    onScanClick: () -> Unit,
-    onSettingsClick: () -> Unit,
-    onAuthClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 16.dp)
-            .padding(bottom = 16.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        // FIXED: Shrunk for 2 items only (was 384dp for 3 items → now 220dp for 2)
-        FloatingCapsuleSurface(
-            modifier = Modifier
-                .widthIn(max = 220.dp)
-                .fillMaxWidth()
-                .height(52.dp)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                FloatingNavItem(
-                    icon = Icons.Filled.Shield,
-                    label = "المصادقة",
-                    isActive = currentTab == 0,
-                    onClick = onAuthClick,
-                    testTag = "tab_auth",
-                    modifier = Modifier.weight(1f)
-                )
-
-                FloatingNavItem(
-                    icon = Icons.Outlined.Settings,
-                    label = "الإعدادات",
-                    isActive = currentTab == 2,
-                    onClick = onSettingsClick,
-                    testTag = "tab_settings",
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun FloatingNavItem(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    isActive: Boolean,
-    onClick: () -> Unit,
-    testTag: String,
-    modifier: Modifier = Modifier
-) {
-    val tint = if (isActive) SystemBlue else SecondaryLabel
-
-    Row(
-        modifier = modifier
-            .height(44.dp)
-            .testTag(testTag)
-            .clip(CircleShape)
-            .background(if (isActive) SystemBlue.copy(alpha = 0.12f) else Color.Transparent)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = tint,
-            modifier = Modifier.size(18.dp)
-        )
-        if (isActive) {
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = label,
-                fontFamily = InterFontFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp,
-                color = tint,
-                maxLines = 1
-            )
-        }
-    }
-}
-
-@Composable
 fun TopVignetteOverlay() {
+    val statusBarTop = WindowInsets.statusBars
+        .union(WindowInsets.displayCutout)
+        .asPaddingValues()
+        .calculateTopPadding()
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(110.dp)
+            .height(statusBarTop + 84.dp)
             .background(
                 Brush.verticalGradient(
-                    0.0f to SystemBackground.copy(alpha = 0.98f),
-                    0.42f to SystemBackground.copy(alpha = 0.65f),
-                    0.72f to SystemBackground.copy(alpha = 0.18f),
+                    0.0f to SystemBackground.copy(alpha = 0.28f),
+                    0.48f to OnyxGlowDeep.copy(alpha = 0.14f),
                     1.0f to Color.Transparent
                 )
             )
+    )
+}
+
+/**
+ * Renders a headline, title, or row label strictly on a single horizontal line so adjacent
+ * words never stack vertically on top of one another. Only scales down slightly if the
+ * available horizontal space or system font scale would otherwise force a line break.
+ */
+@Composable
+fun OnyxHorizontalText(
+    text: String,
+    fontFamily: FontFamily,
+    fontWeight: FontWeight,
+    fontSize: TextUnit,
+    color: Color,
+    modifier: Modifier = Modifier,
+    minFontSize: TextUnit = 12.sp,
+    textAlign: TextAlign? = null,
+    overflow: TextOverflow = TextOverflow.Ellipsis
+) {
+    var fittedSize by remember(text, fontSize) { mutableStateOf(fontSize) }
+    Text(
+        text = text,
+        fontFamily = fontFamily,
+        fontWeight = fontWeight,
+        fontSize = fittedSize,
+        color = color,
+        maxLines = 1,
+        softWrap = false,
+        overflow = overflow,
+        textAlign = textAlign,
+        onTextLayout = { result ->
+            if (result.didOverflowWidth && fittedSize.value > minFontSize.value) {
+                fittedSize = (fittedSize.value - 1f).coerceAtLeast(minFontSize.value).sp
+            }
+        },
+        modifier = modifier
     )
 }

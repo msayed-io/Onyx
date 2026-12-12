@@ -6,12 +6,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 private val DarkColorScheme = darkColorScheme(
-    primary = SystemBlue,
-    onPrimary = Label,
+    primary = OnyxAccent,
+    onPrimary = OnOnyxAccent,
     primaryContainer = SecondarySystemBackground,
     onPrimaryContainer = Label,
-    secondary = SystemBlue,
-    onSecondary = Label,
+    secondary = OnyxAccentDeep,
+    onSecondary = OnOnyxAccent,
     background = SystemBackground,
     onBackground = Label,
     surface = SecondarySystemBackground,
@@ -31,6 +31,7 @@ fun MyApplicationTheme(
     MaterialTheme(
         colorScheme = DarkColorScheme,
         typography = Typography,
+        shapes = OnyxMaterialShapes,
         content = content
     )
 }

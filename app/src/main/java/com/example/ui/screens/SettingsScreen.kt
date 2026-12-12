@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
@@ -23,20 +22,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.components.FloatingBottomNavCapsule
-import com.example.ui.components.FloatingHeaderCapsule
-import com.example.ui.components.TopVignetteOverlay
-import com.example.ui.components.IosSwitch
-import com.example.ui.components.CardShape
-import com.example.ui.theme.*
 import com.example.BuildConfig
+import com.example.ui.components.CardShape
+import com.example.ui.components.FloatingHeaderCapsule
+import com.example.ui.components.IosSwitch
+import com.example.ui.components.OnyxAtmosphericBackground
+import com.example.ui.components.OnyxHorizontalText
+import com.example.ui.components.TopVignetteOverlay
+import com.example.ui.components.onyxCardSurface
+import com.example.ui.components.onyxHeaderContentTopPadding
+import com.example.ui.theme.*
 
 @Composable
 fun SettingsScreen(
@@ -47,29 +48,28 @@ fun SettingsScreen(
     onAutoLockChange: (String) -> Unit,
     onToggleHideCodes: (Boolean) -> Unit,
     onNavigateToBackupSync: () -> Unit,
-    onBack: () -> Unit,
     onOpenWelcome: () -> Unit,
     onOpenTotpMath: () -> Unit,
     onOpenLicenses: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .background(SystemBackground)
+        OnyxAtmosphericBackground(
+            modifier = modifier,
+            topGlowIntensity = 1.0f
         ) {
+            val topPadding = onyxHeaderContentTopPadding(16.dp)
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(top = 96.dp, bottom = 120.dp, start = 16.dp, end = 16.dp)
+                    .padding(top = topPadding, bottom = 120.dp, start = 16.dp, end = 16.dp)
             ) {
-                // Profile Banner Card - Android Professional
+                // Profile Banner Card
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(SecondarySystemBackground, CardShape)
+                        .onyxCardSurface(CardShape)
                         .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -81,7 +81,7 @@ fun SettingsScreen(
                     ) {
                         Text(
                             text = "م",
-                            fontFamily = InterFontFamily,
+                            fontFamily = ThmanyahSerifDisplayFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 24.sp,
                             color = Label
@@ -93,7 +93,7 @@ fun SettingsScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "محمد",
-                            fontFamily = InterFontFamily,
+                            fontFamily = ThmanyahSerifDisplayFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 18.sp,
                             color = Label
@@ -105,15 +105,16 @@ fun SettingsScreen(
                             Icon(
                                 imageVector = Icons.Outlined.VerifiedUser,
                                 contentDescription = null,
-                                tint = SystemGreen,
+                                tint = OnyxAccent,
                                 modifier = Modifier.size(14.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = "Onyx لأندرويد · الحماية البيومترية نشطة",
-                                fontFamily = InterFontFamily,
+                                fontFamily = ThmanyahSerifTextFamily,
                                 fontSize = 12.sp,
-                                color = SecondaryLabel
+                                color = SecondaryLabel,
+                                maxLines = 1
                             )
                         }
                     }
@@ -128,34 +129,39 @@ fun SettingsScreen(
 
                 Spacer(modifier = Modifier.height(20.dp))
 
-                // Section: الأمان - Android Biometric
+                // Section: الأمان والخصوصية
                 SectionHeader("الأمان والخصوصية")
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(SecondarySystemBackground, CardShape)
+                        .onyxCardSurface(CardShape)
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp)
+                            .height(54.dp)
                             .padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 12.dp)
+                        ) {
                             Box(
                                 modifier = Modifier
                                     .size(32.dp)
-                                    .background(SystemBlue.copy(alpha = 0.15f), CircleShape),
+                                    .background(OnyxAccent.copy(alpha = 0.15f), CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Outlined.Fingerprint, null, tint = SystemBlue, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Outlined.Fingerprint, null, tint = OnyxAccent, modifier = Modifier.size(18.dp))
                             }
                             Spacer(modifier = Modifier.width(12.dp))
                             Column {
-                                Text(text = "القفل البيومتري", fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Label)
-                                Text(text = "بصمة الإصبع والوجه لأندرويد", fontFamily = InterFontFamily, fontSize = 11.sp, color = SecondaryLabel)
+                                OnyxHorizontalText(text = "القفل البيومتري", fontFamily = ThmanyahSansFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Label, minFontSize = 12.sp)
+                                OnyxHorizontalText(text = "بصمة الإصبع والوجه لأندرويد", fontFamily = ThmanyahSerifTextFamily, fontWeight = FontWeight.Normal, fontSize = 11.sp, color = SecondaryLabel, minFontSize = 10.sp)
                             }
                         }
                         IosSwitch(
@@ -178,13 +184,18 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp)
+                        ) {
                             Icon(Icons.Outlined.Timer, null, tint = Label, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(12.dp))
-                            Text(text = "القفل التلقائي", fontFamily = InterFontFamily, fontSize = 16.sp, color = Label)
+                            OnyxHorizontalText(text = "القفل التلقائي", fontFamily = ThmanyahSansFamily, fontWeight = FontWeight.Normal, fontSize = 16.sp, color = Label, minFontSize = 13.sp)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(text = autoLockOption, fontFamily = InterFontFamily, fontSize = 15.sp, color = SecondaryLabel)
+                            Text(text = autoLockOption, fontFamily = ThmanyahSansFamily, fontSize = 15.sp, color = SecondaryLabel, maxLines = 1, softWrap = false)
                             Spacer(modifier = Modifier.width(4.dp))
                             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, null, tint = TertiaryLabel, modifier = Modifier.size(16.dp))
                         }
@@ -200,10 +211,15 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 12.dp)
+                        ) {
                             Icon(Icons.Outlined.VisibilityOff, null, tint = Label, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(12.dp))
-                            Text(text = "إخفاء الرموز في القائمة", fontFamily = InterFontFamily, fontSize = 16.sp, color = Label)
+                            OnyxHorizontalText(text = "إخفاء الرموز في القائمة", fontFamily = ThmanyahSansFamily, fontWeight = FontWeight.Normal, fontSize = 16.sp, color = Label, minFontSize = 13.sp)
                         }
                         IosSwitch(
                             checked = hideCodesWhenLocked,
@@ -215,43 +231,42 @@ fun SettingsScreen(
 
                 Spacer(modifier = Modifier.height(20.dp))
 
-                // Section: المزامنة والنسخ الاحتياطي - Android Native
+                // Section: المزامنة والنسخ الاحتياطي
                 SectionHeader("المزامنة والنسخ الاحتياطي")
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(SecondarySystemBackground, CardShape)
+                        .onyxCardSurface(CardShape)
                 ) {
                     Row(
                         modifier = Modifier
                             .testTag("settings_backup_row")
                             .fillMaxWidth()
-                            .height(52.dp)
+                            .height(54.dp)
                             .clickable { onNavigateToBackupSync() }
                             .padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                             Icon(Icons.Outlined.Security, null, tint = Label, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(12.dp))
                             Column {
-                                Text(text = "خزنة Onyx المشفرة", fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Label)
-                                Text(text = "ملفات .ox محلية بتشفير AES-256", fontFamily = InterFontFamily, fontSize = 11.sp, color = SecondaryLabel)
+                                OnyxHorizontalText(text = "خزنة Onyx المشفرة", fontFamily = ThmanyahSansFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Label, minFontSize = 12.sp)
+                                OnyxHorizontalText(text = "ملفات .ox محلية بتشفير AES-256", fontFamily = ThmanyahSerifTextFamily, fontWeight = FontWeight.Normal, fontSize = 11.sp, color = SecondaryLabel, minFontSize = 10.sp)
                             }
                         }
                         Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, null, tint = TertiaryLabel, modifier = Modifier.size(18.dp))
                     }
-
                 }
 
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = "الحسابات مشفّرة على الجهاز عبر Android Keystore، وملفات .ox مشفّرة بكلمة مرورك قبل الحفظ.",
-                    fontFamily = InterFontFamily,
+                    fontFamily = ThmanyahSerifTextFamily,
                     fontSize = 12.sp,
                     color = TertiaryLabel,
-                    lineHeight = 16.sp,
+                    lineHeight = 17.sp,
                     modifier = Modifier.padding(horizontal = 8.dp)
                 )
 
@@ -261,7 +276,7 @@ fun SettingsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(SecondarySystemBackground, CardShape)
+                        .onyxCardSurface(CardShape)
                 ) {
                     Row(
                         modifier = Modifier
@@ -273,7 +288,15 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(text = "شاشة الترحيب (الثقة، بالأرقام)", fontFamily = InterFontFamily, fontSize = 16.sp, color = Label)
+                        OnyxHorizontalText(
+                            text = "شاشة الترحيب (الثقة، بالأرقام)",
+                            fontFamily = ThmanyahSansFamily,
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 16.sp,
+                            color = Label,
+                            minFontSize = 13.sp,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                        )
                         Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, null, tint = TertiaryLabel, modifier = Modifier.size(16.dp))
                     }
 
@@ -289,7 +312,15 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(text = "شرح TOTP (الرياضيات، ببساطة)", fontFamily = InterFontFamily, fontSize = 16.sp, color = Label)
+                        OnyxHorizontalText(
+                            text = "شرح TOTP (الرياضيات، ببساطة)",
+                            fontFamily = ThmanyahSansFamily,
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 16.sp,
+                            color = Label,
+                            minFontSize = 13.sp,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                        )
                         Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, null, tint = TertiaryLabel, modifier = Modifier.size(16.dp))
                     }
                 }
@@ -300,7 +331,7 @@ fun SettingsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(SecondarySystemBackground, CardShape)
+                        .onyxCardSurface(CardShape)
                 ) {
                     Row(
                         modifier = Modifier
@@ -313,9 +344,9 @@ fun SettingsScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Outlined.Info, null, tint = Label, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(12.dp))
-                            Text(text = "الإصدار", fontFamily = InterFontFamily, fontSize = 16.sp, color = Label)
+                            Text(text = "الإصدار", fontFamily = ThmanyahSansFamily, fontSize = 16.sp, color = Label)
                         }
-                        Text(text = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", fontFamily = JetBrainsMonoFontFamily, fontSize = 14.sp, color = SecondaryLabel)
+                        Text(text = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", fontFamily = ThmanyahSansFamily, fontSize = 14.sp, color = SecondaryLabel)
                     }
 
                     HorizontalDivider(thickness = 0.5.dp, color = Separator, modifier = Modifier.padding(horizontal = 16.dp))
@@ -330,10 +361,10 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                             Icon(Icons.Outlined.Description, null, tint = Label, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(12.dp))
-                            Text(text = "التراخيص مفتوحة المصدر", fontFamily = InterFontFamily, fontSize = 16.sp, color = Label)
+                            OnyxHorizontalText(text = "التراخيص مفتوحة المصدر", fontFamily = ThmanyahSansFamily, fontWeight = FontWeight.Normal, fontSize = 16.sp, color = Label, minFontSize = 13.sp)
                         }
                         Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, null, tint = TertiaryLabel, modifier = Modifier.size(16.dp))
                     }
@@ -347,14 +378,14 @@ fun SettingsScreen(
                 ) {
                     Text(
                         text = "بلا حسابات · بلا خوادم · كل شيء على جهازك",
-                        fontFamily = InterFontFamily,
+                        fontFamily = ThmanyahSerifTextFamily,
                         fontSize = 11.sp,
                         color = SecondaryLabel
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = "Onyx Authenticator © 2025",
-                        fontFamily = InterFontFamily,
+                        fontFamily = ThmanyahSansFamily,
                         fontSize = 11.sp,
                         color = TertiaryLabel
                     )
@@ -370,14 +401,6 @@ fun SettingsScreen(
                 title = "الإعدادات",
                 modifier = Modifier.align(Alignment.TopCenter)
             )
-
-            FloatingBottomNavCapsule(
-                currentTab = 2,
-                onAuthClick = onBack,
-                onScanClick = {},
-                onSettingsClick = {},
-                modifier = Modifier.align(Alignment.BottomCenter)
-            )
         }
     }
 }
@@ -386,7 +409,7 @@ fun SettingsScreen(
 private fun SectionHeader(title: String) {
     Text(
         text = title,
-        fontFamily = InterFontFamily,
+        fontFamily = ThmanyahSerifTextFamily,
         fontSize = 13.sp,
         fontWeight = FontWeight.Medium,
         color = SecondaryLabel,
