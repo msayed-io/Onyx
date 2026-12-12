@@ -10,6 +10,7 @@ import android.os.PersistableBundle
 import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.R
 import com.example.crypto.MigrationPayloadDecoder
 import com.example.crypto.TotpGenerator
 import com.example.model.OnyxAccount
@@ -18,6 +19,9 @@ import com.example.data.AccountsStore
 import com.example.vault.OnyxVault
 import com.example.vault.VaultFolderManager
 import android.net.Uri
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
@@ -195,7 +199,7 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
             algorithm = account.algorithm
         )
         if (code == null) {
-            showUserMessage("لا يمكن نسخ هذا الحساب: المفتاح غير صالح")
+            showUserMessage(getApplication<Application>().getString(R.string.error_cannot_copy_invalid_key))
             return
         }
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -264,7 +268,8 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
         period: Int
     ): String? {
         validateAccountInput(issuer, accountName, secret, algorithm, digits, period)?.let { return it }
-        val existing = _accounts.value.firstOrNull { it.id == accountId } ?: return "الحساب غير موجود"
+        val existing = _accounts.value.firstOrNull { it.id == accountId }
+            ?: return getApplication<Application>().getString(R.string.error_account_not_found)
         val updated = existing.copy(
             issuer = issuer.trim(),
             accountName = accountName.trim(),
@@ -281,19 +286,25 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun validateAccountInput(
         issuer: String, accountName: String, secret: String, algorithm: String, digits: Int, period: Int
-    ): String? = when {
-        issuer.isBlank() -> "اسم الخدمة مطلوب"
-        accountName.isBlank() -> "اسم الحساب مطلوب"
-        secret.isBlank() -> "المفتاح السري مطلوب"
-        !TotpGenerator.isValidSecret(secret) -> "المفتاح السري ليس Base32 صالحاً (A–Z و 2–7 فقط)"
-        TotpGenerator.normalizeAlgorithm(algorithm) == null -> "خوارزمية غير مدعومة"
-        digits !in TotpGenerator.SUPPORTED_DIGITS -> "عدد الأرقام يجب أن يكون 6 أو 8"
-        period <= 0 || period > 3600 -> "الفترة يجب أن تكون بين 1 و 3600 ثانية"
-        else -> null
+    ): String? {
+        val app = getApplication<Application>()
+        return when {
+            issuer.isBlank() -> app.getString(R.string.error_issuer_required)
+            accountName.isBlank() -> app.getString(R.string.error_account_name_required)
+            secret.isBlank() -> app.getString(R.string.error_secret_required)
+            !TotpGenerator.isValidSecret(secret) -> app.getString(R.string.error_secret_invalid_base32)
+            TotpGenerator.normalizeAlgorithm(algorithm) == null -> app.getString(R.string.error_unsupported_algorithm)
+            digits !in TotpGenerator.SUPPORTED_DIGITS -> app.getString(R.string.error_invalid_digits)
+            period <= 0 || period > 3600 -> app.getString(R.string.error_invalid_period)
+            else -> null
+        }
     }
 
-    private fun todayLabel(): String =
-        java.text.SimpleDateFormat("d MMMM yyyy", java.util.Locale("ar")).format(java.util.Date())
+    private fun todayLabel(): String {
+        val locale = Locale.getDefault()
+        val pattern = if (locale.language == "ar") "d MMMM yyyy" else "MMM d, yyyy"
+        return SimpleDateFormat(pattern, locale).format(Date())
+    }
 
     fun deleteAccount(accountId: String) {
         _accounts.value = _accounts.value.filterNot { it.id == accountId }
@@ -319,14 +330,15 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
      * Returns null on success or an error message for the scanner banner.
      */
     fun importMigrationUri(raw: String): String? {
+        val app = getApplication<Application>()
         val result = try {
             MigrationPayloadDecoder.decode(raw)
         } catch (e: MigrationPayloadDecoder.DecodeException) {
             return e.message
         } catch (e: Exception) {
-            return "تعذّر فك رمز النقل"
+            return app.getString(R.string.error_migration_decode_failed)
         }
-        if (result.accounts.isEmpty()) return "الرمز لا يحتوي على حسابات TOTP مدعومة"
+        if (result.accounts.isEmpty()) return app.getString(R.string.error_migration_no_supported_accounts)
 
         viewModelScope.launch {
             val merged = withContext(Dispatchers.Default) {
@@ -338,10 +350,10 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
             _accounts.value = all
             withContext(Dispatchers.IO) { accountsStore.save(all) }
             val msg = buildString {
-                append("تم استيراد ${fresh.size} حساب بنجاح")
-                if (duplicates > 0) append(" · تم تخطي $duplicates مكرر")
-                if (result.skipped > 0) append(" · ${result.skipped} غير مدعوم (HOTP)")
-                if (result.batchSize > 1) append(" · رمز ${result.batchIndex + 1} من ${result.batchSize}")
+                append(app.resources.getQuantityString(R.plurals.imported_accounts_success, fresh.size, fresh.size))
+                if (duplicates > 0) append(app.getString(R.string.migration_skipped_duplicates, duplicates))
+                if (result.skipped > 0) append(app.getString(R.string.migration_skipped_hotp, result.skipped))
+                if (result.batchSize > 1) append(app.getString(R.string.migration_batch_info, result.batchIndex + 1, result.batchSize))
             }
             showUserMessage(msg)
             _currentScreen.value = OnyxScreen.Main
@@ -362,16 +374,17 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Encrypts all accounts and writes them into the granted "Onyx" folder. */
     fun exportVault(password: CharArray) {
+        val app = getApplication<Application>()
         viewModelScope.launch {
             _vaultResult.value = try {
                 val path = withContext(Dispatchers.Default) {
                     val bytes = OnyxVault.export(_accounts.value, password)
                     withContext(Dispatchers.IO) { vaultFolders.writeVault(bytes) }
                 }
-                if (path != null) VaultResult.Success("تم حفظ الخزنة في $path")
-                else VaultResult.Error("تعذّر الكتابة في مجلد Onyx")
+                if (path != null) VaultResult.Success(app.getString(R.string.vault_export_success, path))
+                else VaultResult.Error(app.getString(R.string.vault_export_write_failed))
             } catch (e: Exception) {
-                VaultResult.Error(e.message ?: "فشل التصدير")
+                VaultResult.Error(e.message ?: app.getString(R.string.vault_export_failed))
             } finally {
                 password.fill('\u0000')
             }
@@ -380,17 +393,18 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Decrypts a picked .ox file and merges its accounts (existing ids are replaced). */
     fun importVault(uri: Uri, password: CharArray) {
+        val app = getApplication<Application>()
         viewModelScope.launch {
             _vaultResult.value = try {
                 val imported = withContext(Dispatchers.IO) {
-                    OnyxVault.import(vaultFolders.readBytes(uri), password)
+                    OnyxVault.import(vaultFolders.readBytes(uri), password, app)
                 }
                 val merged = (imported + _accounts.value).distinctBy { it.id }
                 _accounts.value = merged
                 accountsStore.save(merged)
-                VaultResult.Success("تم استيراد ${imported.size} حساب بنجاح")
+                VaultResult.Success(app.resources.getQuantityString(R.plurals.imported_accounts_success, imported.size, imported.size))
             } catch (e: Exception) {
-                VaultResult.Error(e.message ?: "فشل الاستيراد")
+                VaultResult.Error(e.message ?: app.getString(R.string.vault_import_failed))
             } finally {
                 password.fill('\u0000')
             }

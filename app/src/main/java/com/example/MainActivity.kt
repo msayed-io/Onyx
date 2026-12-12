@@ -18,10 +18,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.ViewCompat
@@ -131,9 +132,7 @@ class MainActivity : FragmentActivity() {
             )
             setContent {
                 MyApplicationTheme {
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                        OnyxScreenHost(viewModel = viewModel)
-                    }
+                    OnyxScreenHost(viewModel = viewModel)
                 }
             }
         }
@@ -222,29 +221,49 @@ private fun OnyxOverlayHost(
         }
     }
 
-    val activeTabIndex = when (currentScreen) {
-        is OnyxScreen.Settings -> 0
-        is OnyxScreen.Main, is OnyxScreen.EmptyState -> 1
-        else -> -1
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val codesLabel = stringResource(R.string.nav_tab_codes)
+    val settingsLabel = stringResource(R.string.nav_tab_settings)
+
+    val activeTabIndex = if (isRtl) {
+        when (currentScreen) {
+            is OnyxScreen.Settings -> 0
+            is OnyxScreen.Main, is OnyxScreen.EmptyState -> 1
+            else -> -1
+        }
+    } else {
+        when (currentScreen) {
+            is OnyxScreen.Main, is OnyxScreen.EmptyState -> 0
+            is OnyxScreen.Settings -> 1
+            else -> -1
+        }
     }
     val showBottomBar = activeTabIndex >= 0
 
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            // 2026 Expanding Active-Label Pill Navigation Bar (RTL: Settings on left, Codes on right)
-            if (showBottomBar) {
-                val lastBarTab = remember { mutableIntStateOf(activeTabIndex) }
-                val currentScreenRef = rememberUpdatedState(currentScreen)
-                val accountsEmptyRef = rememberUpdatedState(accounts.isEmpty())
+    Box(modifier = Modifier.fillMaxSize()) {
+        // 2026 Expanding Active-Label Pill Navigation Bar (RTL: Settings on left, Codes on right; LTR: Codes on left, Settings on right)
+        if (showBottomBar) {
+            val lastBarTab = remember { mutableIntStateOf(activeTabIndex) }
+            val currentScreenRef = rememberUpdatedState(currentScreen)
+            val accountsEmptyRef = rememberUpdatedState(accounts.isEmpty())
+            val navTabs = if (isRtl) {
+                listOf(
+                    ExpandingLabelPillNavBar.TabItem("settings", settingsLabel, ExpandingLabelPillNavBar.IconType.SETTINGS),
+                    ExpandingLabelPillNavBar.TabItem("auth", codesLabel, ExpandingLabelPillNavBar.IconType.SHIELD)
+                )
+            } else {
+                listOf(
+                    ExpandingLabelPillNavBar.TabItem("auth", codesLabel, ExpandingLabelPillNavBar.IconType.SHIELD),
+                    ExpandingLabelPillNavBar.TabItem("settings", settingsLabel, ExpandingLabelPillNavBar.IconType.SETTINGS)
+                )
+            }
 
+            key(isRtl, codesLabel, settingsLabel) {
                 AndroidView(
                     factory = { ctx ->
                         ExpandingLabelPillNavBar(ctx).apply {
                             configure(
-                                tabs = listOf(
-                                    ExpandingLabelPillNavBar.TabItem("settings", "الإعدادات", ExpandingLabelPillNavBar.IconType.SETTINGS),
-                                    ExpandingLabelPillNavBar.TabItem("auth", "الرموز", ExpandingLabelPillNavBar.IconType.SHIELD)
-                                ),
+                                tabs = navTabs,
                                 mode = ExpandingLabelPillNavBar.BarMode.EXPANDING_LABEL,
                                 theme = ExpandingLabelPillNavBar.GlassTheme.dark(),
                                 initialIndex = activeTabIndex
@@ -286,16 +305,16 @@ private fun OnyxOverlayHost(
                         .wrapContentSize()
                 )
             }
+        }
 
-            if (isAddSheetVisible) {
-                AddAccountSheet(
-                    onDismiss = { viewModel.hideAddSheet() },
-                    onScanQr = { viewModel.navigateTo(OnyxScreen.QrScanner) },
-                    onManualEntry = { viewModel.navigateTo(OnyxScreen.ManualEntry) },
-                    onImportOther = { viewModel.navigateTo(OnyxScreen.BackupSync) },
-                    onImportFromApps = { viewModel.navigateTo(OnyxScreen.MigrationScanner) }
-                )
-            }
+        if (isAddSheetVisible) {
+            AddAccountSheet(
+                onDismiss = { viewModel.hideAddSheet() },
+                onScanQr = { viewModel.navigateTo(OnyxScreen.QrScanner) },
+                onManualEntry = { viewModel.navigateTo(OnyxScreen.ManualEntry) },
+                onImportOther = { viewModel.navigateTo(OnyxScreen.BackupSync) },
+                onImportFromApps = { viewModel.navigateTo(OnyxScreen.MigrationScanner) }
+            )
         }
     }
 }
@@ -449,13 +468,15 @@ private fun OnyxScreenHost(viewModel: OnyxViewModel) {
                             activity == null -> Unit
                             !BiometricAuthenticator.isAvailable(activity) -> Toast.makeText(
                                 context,
-                                "لا توجد بصمة أو قفل شاشة مسجّل على هذا الجهاز. فعّلهما من إعدادات أندرويد أولاً.",
+                                context.getString(R.string.biometric_unavailable),
                                 Toast.LENGTH_LONG
                             ).show()
                             else -> BiometricAuthenticator.authenticate(
                                 activity = activity,
-                                title = if (wanted) "تفعيل القفل البيومتري" else "إيقاف القفل البيومتري",
-                                subtitle = "تأكيد هويتك لحفظ هذا الإعداد",
+                                title = context.getString(
+                                    if (wanted) R.string.biometric_enable_title else R.string.biometric_disable_title
+                                ),
+                                subtitle = context.getString(R.string.biometric_confirm_subtitle),
                                 onSuccess = { viewModel.toggleBiometric(wanted) }
                             )
                         }

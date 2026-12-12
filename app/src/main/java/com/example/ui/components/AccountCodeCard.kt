@@ -35,10 +35,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.model.OnyxAccount
 import com.example.ui.theme.Label
 import com.example.ui.theme.ThmanyahSansFamily
@@ -139,9 +141,10 @@ fun AccountCodeCard(
 @Composable
 fun CopiedToast(
     visible: Boolean,
-    text: String = "تم النسخ",
+    text: String? = null,
     modifier: Modifier = Modifier
 ) {
+    val label = text ?: stringResource(R.string.copied_toast)
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(tween(160)) + slideInVertically(tween(200)) { it / 2 },
@@ -157,7 +160,7 @@ fun CopiedToast(
                 .padding(horizontal = 18.dp, vertical = 10.dp)
         ) {
             Text(
-                text = text,
+                text = label,
                 fontFamily = ThmanyahSansFamily,
                 fontWeight = FontWeight.Medium,
                 fontSize = 14.sp,

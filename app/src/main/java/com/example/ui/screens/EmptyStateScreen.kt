@@ -22,15 +22,15 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.ui.components.FloatingCapsuleHeader
 import com.example.ui.components.OnyxAtmosphericBackground
 import com.example.ui.components.OnyxEmblem
@@ -53,132 +53,131 @@ fun EmptyStateScreen(
     onImport: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        OnyxAtmosphericBackground(
-            modifier = modifier,
-            topGlowIntensity = 1.1f,
-            hasLowerAmbientGlow = true
+    OnyxAtmosphericBackground(
+        modifier = modifier,
+        topGlowIntensity = 1.1f,
+        hasLowerAmbientGlow = true
+    ) {
+        val topPadding = onyxHeaderContentTopPadding(16.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .navigationBarsPadding()
+                .padding(top = topPadding, bottom = 128.dp)
+                .padding(horizontal = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
-            val topPadding = onyxHeaderContentTopPadding(16.dp)
-            Column(
+            OnyxHeroLogo(size = 112.dp)
+
+            Spacer(modifier = Modifier.height(28.dp))
+
+            OnyxHorizontalText(
+                text = stringResource(R.string.empty_title),
+                fontFamily = ThmanyahSerifDisplayFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 28.sp,
+                minFontSize = 20.sp,
+                color = Label,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                text = stringResource(R.string.empty_subtitle),
+                fontFamily = ThmanyahSerifTextFamily,
+                fontWeight = FontWeight.Normal,
+                fontSize = 17.sp,
+                color = SecondaryLabel,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(modifier = Modifier.height(36.dp))
+
+            Button(
+                onClick = onAddFirst,
                 modifier = Modifier
-                    .fillMaxSize()
-                    .navigationBarsPadding()
-                    .padding(top = topPadding, bottom = 128.dp)
-                    .padding(horizontal = 32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+                    .testTag("empty_add_first_button")
+                    .fillMaxWidth()
+                    .height(50.dp),
+                shape = RoundedCornerShape(percent = 50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = OnyxAccent,
+                    contentColor = OnOnyxAccent
+                ),
+                elevation = ButtonDefaults.buttonElevation(0.dp)
             ) {
-                OnyxHeroLogo(size = 112.dp)
-
-                Spacer(modifier = Modifier.height(28.dp))
-
-                OnyxHorizontalText(
-                    text = "ابدأ برمز واحد",
-                    fontFamily = ThmanyahSerifDisplayFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 28.sp,
-                    minFontSize = 20.sp,
-                    color = Label,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    text = "أضف حسابك الأول للبدء.",
-                    fontFamily = ThmanyahSerifTextFamily,
-                    fontWeight = FontWeight.Normal,
-                    fontSize = 17.sp,
-                    color = SecondaryLabel
-                )
-
-                Spacer(modifier = Modifier.height(36.dp))
-
-                Button(
-                    onClick = onAddFirst,
-                    modifier = Modifier
-                        .testTag("empty_add_first_button")
-                        .fillMaxWidth()
-                        .height(50.dp),
-                    shape = RoundedCornerShape(percent = 50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = OnyxAccent,
-                        contentColor = OnOnyxAccent
-                    ),
-                    elevation = ButtonDefaults.buttonElevation(0.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Outlined.Add,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                            tint = OnOnyxAccent
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "أضف حسابك الأول",
-                            fontFamily = ThmanyahSansFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 17.sp,
-                            color = OnOnyxAccent,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Button(
-                    onClick = onImport,
-                    modifier = Modifier
-                        .testTag("empty_import_button")
-                        .fillMaxWidth()
-                        .height(48.dp),
-                    shape = RoundedCornerShape(percent = 50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = SecondarySystemBackground,
-                        contentColor = OnyxAccent
-                    ),
-                    elevation = ButtonDefaults.buttonElevation(0.dp)
-                ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Outlined.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = OnOnyxAccent
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "استيراد خزنة Onyx (.ox)",
+                        text = stringResource(R.string.empty_add_first_cta),
                         fontFamily = ThmanyahSansFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 17.sp,
-                        color = OnyxAccent,
+                        color = OnOnyxAccent,
                         maxLines = 1,
                         softWrap = false
                     )
                 }
             }
 
-            TopVignetteOverlay()
+            Spacer(modifier = Modifier.height(12.dp))
 
-            // One brand capsule; settings and scanning are each available only in the nav capsule.
-            FloatingCapsuleHeader(
-                startContent = {
-                    Row(
-                        modifier = Modifier
-                            .height(48.dp)
-                            .padding(horizontal = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OnyxEmblem(size = 20.dp, tint = Label, strokeWidth = 3.2f)
-                        Text(
-                            text = "Onyx",
-                            fontFamily = ThmanyahSerifDisplayFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
-                            color = Label
-                        )
-                    }
-                },
-                modifier = Modifier.align(Alignment.TopCenter)
-            )
+            Button(
+                onClick = onImport,
+                modifier = Modifier
+                    .testTag("empty_import_button")
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = RoundedCornerShape(percent = 50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = SecondarySystemBackground,
+                    contentColor = OnyxAccent
+                ),
+                elevation = ButtonDefaults.buttonElevation(0.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.empty_import_vault_cta),
+                    fontFamily = ThmanyahSansFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 17.sp,
+                    color = OnyxAccent,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
         }
+
+        TopVignetteOverlay()
+
+        // One brand capsule; settings and scanning are each available only in the nav capsule.
+        FloatingCapsuleHeader(
+            startContent = {
+                Row(
+                    modifier = Modifier
+                        .height(48.dp)
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OnyxEmblem(size = 20.dp, tint = Label, strokeWidth = 3.2f)
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        fontFamily = ThmanyahSerifDisplayFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        color = Label
+                    )
+                }
+            },
+            modifier = Modifier.align(Alignment.TopCenter)
+        )
     }
 }

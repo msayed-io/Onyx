@@ -1,0 +1,247 @@
+<resources>
+    <string name="app_name">Onyx</string>
+
+    <!-- Navigation & Common Actions -->
+    <string name="nav_tab_codes">الرموز</string>
+    <string name="nav_tab_settings">الإعدادات</string>
+    <string name="cd_back">رجوع</string>
+    <string name="cd_close">إغلاق</string>
+    <string name="cd_cancel">إلغاء</string>
+    <string name="cd_settings">الإعدادات</string>
+    <string name="action_cancel">إلغاء</string>
+    <string name="action_continue">متابعة</string>
+    <string name="action_skip">تخطي</string>
+    <string name="action_ok">حسناً</string>
+    <string name="action_delete">حذف</string>
+
+    <!-- TOTP & Common Labels -->
+    <string name="copied_toast">تم النسخ</string>
+    <string name="invalid_code_label">رمز غير صالح</string>
+    <plurals name="seconds_remaining_a11y">
+        <item quantity="zero">متبقٍ %d ثانية</item>
+        <item quantity="one">متبقٍ %d ثانية</item>
+        <item quantity="two">متبقٍ %d ثانية</item>
+        <item quantity="few">متبقٍ %d ثانية</item>
+        <item quantity="many">متبقٍ %d ثانية</item>
+        <item quantity="other">متبقٍ %d ثانية</item>
+    </plurals>
+    <plurals name="seconds_value">
+        <item quantity="zero">%d ثانية</item>
+        <item quantity="one">%d ثانية</item>
+        <item quantity="two">%d ثانية</item>
+        <item quantity="few">%d ثانية</item>
+        <item quantity="many">%d ثانية</item>
+        <item quantity="other">%d ثانية</item>
+    </plurals>
+
+    <!-- Main Screen -->
+    <string name="main_title">رموز التحقق</string>
+    <string name="no_accounts">لا توجد حسابات</string>
+    <plurals name="accounts_count">
+        <item quantity="zero">لا توجد حسابات</item>
+        <item quantity="one">حساب واحد</item>
+        <item quantity="two">حسابان</item>
+        <item quantity="few">%d حسابات</item>
+        <item quantity="many">%d حساب</item>
+        <item quantity="other">%d حساب</item>
+    </plurals>
+    <string name="main_sync_status">%1$s · تمت المزامنة منذ دقيقتين</string>
+    <string name="main_empty_hint">لا توجد حسابات مسجلة. انقر على + لإضافة حسابك الأول.</string>
+    <string name="cd_search_codes">بحث في الرموز</string>
+    <string name="cd_add_account">إضافة حساب جديد</string>
+
+    <!-- Empty State Screen -->
+    <string name="empty_title">ابدأ برمز واحد</string>
+    <string name="empty_subtitle">أضف حسابك الأول للبدء.</string>
+    <string name="empty_add_first_cta">أضف حسابك الأول</string>
+    <string name="empty_import_vault_cta">استيراد خزنة Onyx (.ox)</string>
+
+    <!-- Add Account Sheet -->
+    <string name="add_sheet_title">إضافة حساب</string>
+    <string name="add_sheet_subtitle">اختر طريقة إضافة الرمز</string>
+    <string name="add_option_scan_qr">مسح رمز QR</string>
+    <string name="add_option_manual_entry">إدخال يدوي</string>
+    <string name="add_option_import_apps">الاستيراد من تطبيقات أخرى</string>
+    <string name="add_option_import_vault">استيراد خزنة Onyx (.ox)</string>
+
+    <!-- Code Detail Screen -->
+    <string name="detail_header_title">الرمز</string>
+    <string name="detail_copy_code">نسخ الرمز</string>
+    <string name="detail_copied">تم النسخ</string>
+    <string name="detail_edit">تعديل</string>
+    <string name="detail_section_title">تفاصيل</string>
+    <string name="detail_row_type">النوع</string>
+    <string name="detail_row_digits">الأرقام</string>
+    <string name="detail_row_period">الفترة</string>
+    <string name="detail_row_added">أُضيف في</string>
+    <string name="detail_delete_account">حذف الحساب</string>
+    <string name="detail_delete_confirm_title">حذف %1$s؟</string>
+    <string name="detail_delete_confirm_message">سيُحذف هذا الحساب نهائياً من Onyx. تأكد أن لديك طريقة أخرى لتسجيل الدخول أو نسخة احتياطية قبل المتابعة.</string>
+
+    <!-- Search Screen -->
+    <string name="search_header_title">بحث</string>
+    <string name="search_placeholder">بحث في الحسابات</string>
+    <string name="cd_clear_search">مسح البحث</string>
+    <string name="search_results_count">النتائج (%d)</string>
+    <string name="search_empty_accounts">لا توجد حسابات مسجلة</string>
+    <string name="search_no_matches">لا توجد نتائج مطابقة لـ \"%1$s\"</string>
+    <string name="search_offline_notice">يتم توليد رموز التحقق محلياً على هذا الجهاز دون اتصال بالإنترنت.</string>
+
+    <!-- Manual Entry / Edit Screen -->
+    <string name="manual_header_new">حساب جديد</string>
+    <string name="manual_header_edit">تعديل الحساب</string>
+    <string name="manual_subtitle_new">أدخل بيانات حسابك يدوياً</string>
+    <string name="manual_subtitle_edit">عدّل بيانات الحساب ثم احفظ</string>
+    <string name="manual_section_account">بيانات الحساب</string>
+    <string name="manual_label_issuer">الجهة</string>
+    <string name="manual_label_account">الحساب</string>
+    <string name="manual_placeholder_account">name@email.com</string>
+    <string name="manual_label_secret">المفتاح</string>
+    <string name="manual_placeholder_secret">Base32 key</string>
+    <string name="cd_toggle_secret_visibility">تبديل الرؤية</string>
+    <string name="manual_section_advanced">الإعدادات المتقدمة</string>
+    <string name="manual_label_type">النوع</string>
+    <string name="manual_label_algorithm">الخوارزمية</string>
+    <string name="manual_label_digits">الأرقام</string>
+    <string name="manual_label_period">الفترة</string>
+    <string name="manual_keystore_notice">يُخزَّن المفتاح مشفّراً على هذا الجهاز عبر Android Keystore ولا يغادره.</string>
+    <string name="manual_cta_add">إضافة الحساب</string>
+    <string name="manual_cta_save">حفظ التعديلات</string>
+
+    <!-- QR & Migration Scanners -->
+    <string name="scanner_header_title">مسح رمز QR</string>
+    <string name="scanner_manual_entry_cta">الإدخال اليدوي بدلًا من ذلك</string>
+    <string name="scanner_parse_error">تعذّر قراءة الرمز</string>
+    <string name="camera_permission_title">الكاميرا مطلوبة لمسح رموز QR</string>
+    <string name="camera_permission_subtitle">يرجى السماح بالوصول للكاميرا لمسح الرموز بأمان على جهازك</string>
+    <string name="camera_permission_grant">منح الإذن</string>
+    <string name="migration_header_title">استيراد من تطبيق آخر</string>
+    <string name="migration_wrong_qr">هذا ليس رمز نقل حسابات. افتح Google Authenticator ← نقل الحسابات ← تصدير</string>
+    <string name="migration_guidance">امسح رمز «تصدير الحسابات» من Google Authenticator</string>
+
+    <!-- Lock Screen & Biometrics -->
+    <string name="cd_unlock">فتح</string>
+    <string name="biometric_unavailable">لا توجد بصمة أو قفل شاشة مسجّل على هذا الجهاز. فعّلهما من إعدادات أندرويد أولاً.</string>
+    <string name="biometric_enable_title">تفعيل القفل البيومتري</string>
+    <string name="biometric_disable_title">إيقاف القفل البيومتري</string>
+    <string name="biometric_confirm_subtitle">تأكيد هويتك لحفظ هذا الإعداد</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_header_title">الإعدادات</string>
+    <string name="settings_profile_badge">م</string>
+    <string name="settings_profile_name">محمد</string>
+    <string name="settings_profile_status">Onyx لأندرويد · الحماية البيومترية نشطة</string>
+    <string name="settings_section_security">الأمان والخصوصية</string>
+    <string name="settings_biometric_title">القفل البيومتري</string>
+    <string name="settings_biometric_subtitle">بصمة الإصبع والوجه لأندرويد</string>
+    <string name="settings_auto_lock_title">القفل التلقائي</string>
+    <string name="auto_lock_immediate">فوراً</string>
+    <string name="auto_lock_one_minute">بعد دقيقة واحدة</string>
+    <string name="settings_hide_codes_title">إخفاء الرموز في القائمة</string>
+    <string name="settings_section_backup">المزامنة والنسخ الاحتياطي</string>
+    <string name="settings_vault_title">خزنة Onyx المشفرة</string>
+    <string name="settings_vault_subtitle">ملفات .ox محلية بتشفير AES-256</string>
+    <string name="settings_backup_footer">الحسابات مشفّرة على الجهاز عبر Android Keystore، وملفات .ox مشفّرة بكلمة مرورك قبل الحفظ.</string>
+    <string name="settings_section_guide">التجربة والدليل</string>
+    <string name="settings_welcome_row">شاشة الترحيب (الثقة، بالأرقام)</string>
+    <string name="settings_totp_math_row">شرح TOTP (الرياضيات، ببساطة)</string>
+    <string name="settings_section_about">حول التطبيق</string>
+    <string name="settings_version_row">الإصدار</string>
+    <string name="settings_licenses_row">التراخيص مفتوحة المصدر</string>
+    <string name="settings_footer_privacy">بلا حسابات · بلا خوادم · كل شيء على جهازك</string>
+
+    <!-- Backup & Sync Screen -->
+    <string name="backup_header_title">النسخ الاحتياطي</string>
+    <string name="backup_status_format">رموزك محفوظة على هذا الجهاز · %1$s</string>
+    <string name="backup_section_folder">مجلد النسخ</string>
+    <string name="backup_folder_ready_title">مجلد Onyx جاهز</string>
+    <string name="backup_folder_pick_title">اختيار مكان مجلد Onyx</string>
+    <string name="backup_folder_ready_subtitle">يُحفظ كل ملف .ox داخل المجلد الرسمي للتطبيق</string>
+    <string name="backup_folder_pick_subtitle">يطلب التطبيق إذناً مرة واحدة ثم ينشئ مجلد Onyx</string>
+    <string name="backup_section_vault">الخزنة المشفرة (.ox)</string>
+    <string name="backup_export_title">تصدير خزنة</string>
+    <string name="backup_export_subtitle">تشفير AES-256 بكلمة مرور تختارها</string>
+    <string name="backup_import_title">استيراد خزنة</string>
+    <string name="backup_import_subtitle">اختر ملف .ox وأدخل كلمة المرور</string>
+    <string name="backup_kdf_notice">المفتاح يُشتق من كلمة مرورك (PBKDF2 · 200 ألف تكرار) ولا يُحفظ في أي مكان. بدونها لا يمكن لأحد — ولا Onyx — فتح الملف.</string>
+    <string name="backup_export_sheet_title">تصدير الخزنة</string>
+    <string name="backup_export_sheet_subtitle">اختر كلمة مرور قوية لتشفير %1$s</string>
+    <string name="backup_export_confirm">تصدير</string>
+    <string name="backup_password_placeholder">كلمة المرور (6 أحرف على الأقل)</string>
+    <string name="backup_password_confirm_placeholder">تأكيد كلمة المرور</string>
+    <string name="backup_password_mismatch">كلمتا المرور غير متطابقتين</string>
+    <string name="backup_import_sheet_title">استيراد خزنة</string>
+    <string name="backup_import_sheet_subtitle">اختر ملف .ox من هاتفك ثم أدخل كلمة المرور</string>
+    <string name="backup_import_pick_prompt">اضغط لاختيار الملف</string>
+    <string name="backup_import_password_placeholder">كلمة مرور الخزنة</string>
+    <string name="backup_import_confirm">استيراد</string>
+    <string name="backup_result_success_title">تم بنجاح</string>
+    <string name="backup_result_error_title">لم تكتمل العملية</string>
+
+    <!-- Licenses Screen -->
+    <string name="licenses_header_title">التراخيص</string>
+    <string name="licenses_subtitle">Onyx مبني على المكونات مفتوحة المصدر التالية</string>
+    <string name="license_fonts_name">خطوط ثمانية المحلية (Sans, Serif Text, Serif Display)</string>
+    <string name="license_fonts_type">محلية مدمجة داخل التطبيق</string>
+
+    <!-- Onboarding Screens -->
+    <string name="welcome_title">الثقة، بالأرقام.</string>
+    <string name="welcome_subtitle">مصادقة محلية. بلا حسابات. بلا تحليلات.</string>
+    <string name="totp_header_title">كيف يعمل؟</string>
+    <string name="totp_title">الرياضيات، ببساطة.</string>
+    <string name="totp_subtitle">مفتاحك والوقت يولّدان رمزاً متجدداً على جهازك فقط.</string>
+    <string name="totp_step_key">المفتاح</string>
+    <string name="totp_step_30s">٣٠ ثانية</string>
+    <string name="totp_step_code">رمز فوري</string>
+    <string name="add_first_title">أضف رمزك الأول</string>
+    <string name="add_first_subtitle">هكذا سيظهر رمز التحقق الخاص بك في القائمة الرئيسية.</string>
+    <string name="add_first_later">سأفعل ذلك لاحقًا</string>
+
+    <!-- ViewModel, Validation, Crypto & Vault Messages -->
+    <string name="error_cannot_copy_invalid_key">لا يمكن نسخ هذا الحساب: المفتاح غير صالح</string>
+    <string name="error_account_not_found">الحساب غير موجود</string>
+    <string name="error_issuer_required">اسم الخدمة مطلوب</string>
+    <string name="error_account_name_required">اسم الحساب مطلوب</string>
+    <string name="error_secret_required">المفتاح السري مطلوب</string>
+    <string name="error_secret_invalid_base32">المفتاح السري ليس Base32 صالحاً (A–Z و 2–7 فقط)</string>
+    <string name="error_unsupported_algorithm">خوارزمية غير مدعومة</string>
+    <string name="error_invalid_digits">عدد الأرقام يجب أن يكون 6 أو 8</string>
+    <string name="error_invalid_period">الفترة يجب أن تكون بين 1 و 3600 ثانية</string>
+    <string name="error_migration_decode_failed">تعذّر فك رمز النقل</string>
+    <string name="error_migration_no_supported_accounts">الرمز لا يحتوي على حسابات TOTP مدعومة</string>
+    <plurals name="imported_accounts_success">
+        <item quantity="zero">تم استيراد %d حساب بنجاح</item>
+        <item quantity="one">تم استيراد %d حساب بنجاح</item>
+        <item quantity="two">تم استيراد %d حساب بنجاح</item>
+        <item quantity="few">تم استيراد %d حساب بنجاح</item>
+        <item quantity="many">تم استيراد %d حساب بنجاح</item>
+        <item quantity="other">تم استيراد %d حساب بنجاح</item>
+    </plurals>
+    <string name="migration_skipped_duplicates"> · تم تخطي %d مكرر</string>
+    <string name="migration_skipped_hotp"> · %d غير مدعوم (HOTP)</string>
+    <string name="migration_batch_info"> · رمز %1$d من %2$d</string>
+    <string name="vault_export_success">تم حفظ الخزنة في %1$s</string>
+    <string name="vault_export_write_failed">تعذّر الكتابة في مجلد Onyx</string>
+    <string name="vault_export_failed">فشل التصدير</string>
+    <string name="vault_import_failed">فشل الاستيراد</string>
+    <string name="vault_error_invalid_file">الملف ليس خزنة Onyx صالحة</string>
+    <string name="vault_error_bad_magic">الملف ليس خزنة Onyx (.ox)</string>
+    <string name="vault_error_unsupported_version">إصدار خزنة غير مدعوم (%d)</string>
+    <string name="vault_error_wrong_password">كلمة المرور غير صحيحة أو الملف تالف</string>
+    <string name="vault_error_read_file">تعذّر قراءة الملف</string>
+
+    <!-- OtpAuthParser Messages -->
+    <string name="otp_error_migration_qr">هذا رمز نقل من Google Authenticator وليس حساباً واحداً. أضف الحساب من رمز QR الخاص بالخدمة نفسها.</string>
+    <string name="otp_error_not_otpauth">رمز QR ليس رمز مصادقة (otpauth)</string>
+    <string name="otp_error_hotp_unsupported">رموز HOTP (العدّاد) غير مدعومة، Onyx يدعم TOTP فقط</string>
+    <string name="otp_error_unknown_type">نوع otpauth غير معروف: %1$s</string>
+    <string name="otp_error_empty">فارغ</string>
+    <string name="otp_error_missing_secret">الرمز لا يحتوي على مفتاح سري (secret)</string>
+    <string name="otp_error_invalid_secret">المفتاح السري في الرمز ليس Base32 صالحاً</string>
+    <string name="otp_error_unsupported_algorithm">خوارزمية غير مدعومة: %1$s</string>
+    <string name="otp_error_invalid_digits_param">قيمة digits غير صالحة: %1$s</string>
+    <string name="otp_error_unsupported_digits">عدد الأرقام غير مدعوم: %1$d (المدعوم 6 أو 8)</string>
+    <string name="otp_error_invalid_period_param">قيمة period غير صالحة: %1$s</string>
+    <string name="otp_error_invalid_period_range">الفترة الزمنية غير صالحة: %1$d ثانية</string>
+    <string name="otp_error_missing_label">الرمز لا يحتوي على اسم الخدمة أو الحساب</string>
+</resources>

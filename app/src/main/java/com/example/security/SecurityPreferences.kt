@@ -13,8 +13,8 @@ class SecurityPreferences(context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_BIOMETRIC, value).apply()
 
     var autoLockOption: String
-        get() = prefs.getString(KEY_AUTO_LOCK, AUTO_LOCK_IMMEDIATE) ?: AUTO_LOCK_IMMEDIATE
-        set(value) = prefs.edit().putString(KEY_AUTO_LOCK, value).apply()
+        get() = normalizeAutoLock(prefs.getString(KEY_AUTO_LOCK, AUTO_LOCK_IMMEDIATE))
+        set(value) = prefs.edit().putString(KEY_AUTO_LOCK, normalizeAutoLock(value)).apply()
 
     var hideCodesWhenLocked: Boolean
         get() = prefs.getBoolean(KEY_HIDE_CODES, false)
@@ -25,11 +25,18 @@ class SecurityPreferences(context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_FIRST_LAUNCH, value).apply()
 
     companion object {
-        const val AUTO_LOCK_IMMEDIATE = "فوراً"
-        const val AUTO_LOCK_ONE_MINUTE = "بعد دقيقة واحدة"
+        const val AUTO_LOCK_IMMEDIATE = "immediate"
+        const val AUTO_LOCK_ONE_MINUTE = "one_minute"
+        private const val LEGACY_AUTO_LOCK_IMMEDIATE = "فوراً"
+        private const val LEGACY_AUTO_LOCK_ONE_MINUTE = "بعد دقيقة واحدة"
+
+        fun normalizeAutoLock(raw: String?): String = when (raw) {
+            AUTO_LOCK_ONE_MINUTE, LEGACY_AUTO_LOCK_ONE_MINUTE -> AUTO_LOCK_ONE_MINUTE
+            else -> AUTO_LOCK_IMMEDIATE
+        }
 
         /** Grace period in milliseconds before the app re-locks after going to background. */
-        fun autoLockMillis(option: String): Long = when (option) {
+        fun autoLockMillis(option: String): Long = when (normalizeAutoLock(option)) {
             AUTO_LOCK_ONE_MINUTE -> 60_000L
             else -> 0L
         }

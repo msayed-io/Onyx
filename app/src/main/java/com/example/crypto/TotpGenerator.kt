@@ -1,6 +1,7 @@
 package com.example.crypto
 
 import java.nio.ByteBuffer
+import java.util.Locale
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 import kotlin.math.pow
@@ -17,16 +18,19 @@ object TotpGenerator {
 
     class TotpException(message: String) : Exception(message)
 
+    private fun msg(ar: String, en: String): String =
+        if (Locale.getDefault().language == "ar") ar else en
+
     /** Strict Base32 (RFC 4648) decode: whitespace/dashes ignored, any other foreign char is an error. */
     fun decodeBase32(base32: String): ByteArray {
         val sanitized = base32.trim().uppercase().replace(" ", "").replace("-", "").trimEnd('=')
-        if (sanitized.isEmpty()) throw TotpException("المفتاح السري فارغ")
+        if (sanitized.isEmpty()) throw TotpException(msg("المفتاح السري فارغ", "Secret key is empty"))
         val bytes = ArrayList<Byte>(sanitized.length * 5 / 8)
         var buffer = 0
         var bitsLeft = 0
         for (c in sanitized) {
             val charIndex = BASE32_CHARS.indexOf(c)
-            if (charIndex < 0) throw TotpException("المفتاح السري يحتوي على حرف غير صالح: '$c'")
+            if (charIndex < 0) throw TotpException(msg("المفتاح السري يحتوي على حرف غير صالح: '$c'", "Secret key contains an invalid character: '$c'"))
             buffer = (buffer shl 5) or charIndex
             bitsLeft += 5
             if (bitsLeft >= 8) {
@@ -34,7 +38,7 @@ object TotpGenerator {
                 bitsLeft -= 8
             }
         }
-        if (bytes.isEmpty()) throw TotpException("المفتاح السري قصير جداً")
+        if (bytes.isEmpty()) throw TotpException(msg("المفتاح السري قصير جداً", "Secret key is too short"))
         return bytes.toByteArray()
     }
 
@@ -57,13 +61,13 @@ object TotpGenerator {
         digits: Int = 6,
         algorithm: String = "SHA-1"
     ): String {
-        if (period <= 0) throw TotpException("فترة غير صالحة: $period")
-        if (digits !in SUPPORTED_DIGITS) throw TotpException("عدد أرقام غير مدعوم: $digits")
+        if (period <= 0) throw TotpException(msg("فترة غير صالحة: $period", "Invalid period: $period"))
+        if (digits !in SUPPORTED_DIGITS) throw TotpException(msg("عدد أرقام غير مدعوم: $digits", "Unsupported digit count: $digits"))
         val macAlgorithm = when (normalizeAlgorithm(algorithm)) {
             "SHA-256" -> "HmacSHA256"
             "SHA-512" -> "HmacSHA512"
             "SHA-1" -> "HmacSHA1"
-            else -> throw TotpException("خوارزمية غير مدعومة: $algorithm")
+            else -> throw TotpException(msg("خوارزمية غير مدعومة: $algorithm", "Unsupported algorithm: $algorithm"))
         }
         val keyBytes = decodeBase32(secretBase32)
         val timeStep = Math.floorDiv(timeSeconds, period.toLong())
@@ -72,7 +76,7 @@ object TotpGenerator {
         val hash = try {
             Mac.getInstance(macAlgorithm).apply { init(SecretKeySpec(keyBytes, macAlgorithm)) }.doFinal(timeBytes)
         } catch (e: Exception) {
-            throw TotpException("فشل حساب HMAC: ${e.message}")
+            throw TotpException(msg("فشل حساب HMAC: ${e.message}", "HMAC calculation failed: ${e.message}"))
         }
 
         val offset = hash[hash.size - 1].toInt() and 0x0F
@@ -96,9 +100,6 @@ object TotpGenerator {
     } catch (_: Exception) {
         null
     }
-
-    /** Human-readable placeholder shown instead of a code when the account is broken. */
-    const val INVALID_CODE_LABEL = "رمز غير صالح"
 
     fun formatCodeWithDot(code: String): String = when (code.length) {
         6 -> "${code.substring(0, 3)} · ${code.substring(3, 6)}"

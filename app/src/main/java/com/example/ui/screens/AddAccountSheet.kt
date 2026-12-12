@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.QrCodeScanner
@@ -33,9 +33,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.ui.components.ConfigureEdgeToEdgeDialogWindow
 import com.example.ui.components.OnyxHorizontalText
 import com.example.ui.components.onyxCardSurface
@@ -88,7 +90,7 @@ fun AddAccountSheet(
         ) {
             // Sheet Header
             OnyxHorizontalText(
-                text = "إضافة حساب",
+                text = stringResource(R.string.add_sheet_title),
                 fontFamily = ThmanyahSerifDisplayFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 22.sp,
@@ -96,7 +98,7 @@ fun AddAccountSheet(
                 color = Label
             )
             OnyxHorizontalText(
-                text = "اختر طريقة إضافة الرمز",
+                text = stringResource(R.string.add_sheet_subtitle),
                 fontFamily = ThmanyahSerifTextFamily,
                 fontWeight = FontWeight.Normal,
                 fontSize = 14.sp,
@@ -113,7 +115,7 @@ fun AddAccountSheet(
             ) {
                 SheetOptionRow(
                     icon = Icons.Outlined.QrCodeScanner,
-                    title = "مسح رمز QR",
+                    title = stringResource(R.string.add_option_scan_qr),
                     testTag = "option_scan_qr",
                     onClick = {
                         onDismiss()
@@ -129,7 +131,7 @@ fun AddAccountSheet(
 
                 SheetOptionRow(
                     icon = Icons.Outlined.Keyboard,
-                    title = "إدخال يدوي",
+                    title = stringResource(R.string.add_option_manual_entry),
                     testTag = "option_manual_entry",
                     onClick = {
                         onDismiss()
@@ -145,7 +147,7 @@ fun AddAccountSheet(
 
                 SheetOptionRow(
                     icon = Icons.Outlined.SwapHoriz,
-                    title = "الاستيراد من تطبيقات أخرى",
+                    title = stringResource(R.string.add_option_import_apps),
                     testTag = "option_import_from_apps",
                     onClick = {
                         onDismiss()
@@ -161,7 +163,7 @@ fun AddAccountSheet(
 
                 SheetOptionRow(
                     icon = Icons.Outlined.CloudDownload,
-                    title = "استيراد خزنة Onyx (.ox)",
+                    title = stringResource(R.string.add_option_import_vault),
                     testTag = "option_import_other",
                     onClick = {
                         onDismiss()
@@ -187,7 +189,7 @@ fun AddAccountSheet(
                 elevation = ButtonDefaults.buttonElevation(0.dp)
             ) {
                 Text(
-                    text = "إلغاء",
+                    text = stringResource(R.string.action_cancel),
                     fontFamily = ThmanyahSansFamily,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 17.sp,
@@ -249,7 +251,7 @@ private fun SheetOptionRow(
         }
 
         Icon(
-            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
+            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
             contentDescription = null,
             tint = TertiaryLabel,
             modifier = Modifier.size(20.dp)

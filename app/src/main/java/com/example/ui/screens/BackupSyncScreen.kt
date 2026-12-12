@@ -14,7 +14,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Folder
@@ -36,6 +36,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -45,6 +47,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.ui.components.CapsuleCloseButton
 import com.example.ui.components.CardShape
 import com.example.ui.components.ConfigureEdgeToEdgeDialogWindow
@@ -104,139 +107,138 @@ fun BackupSyncScreen(
         }
     }
 
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        OnyxAtmosphericBackground(
-            modifier = modifier,
-            topGlowIntensity = 1.0f
+    val accountsCountText = pluralStringResource(R.plurals.accounts_count, accountsCount, accountsCount)
+
+    OnyxAtmosphericBackground(
+        modifier = modifier,
+        topGlowIntensity = 1.0f
+    ) {
+        val topPadding = onyxHeaderContentTopPadding(16.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(top = topPadding, bottom = 32.dp, start = 16.dp, end = 16.dp)
         ) {
-            val topPadding = onyxHeaderContentTopPadding(16.dp)
-            Column(
+            OnyxHorizontalText(
+                text = stringResource(R.string.backup_status_format, accountsCountText),
+                fontFamily = ThmanyahSerifTextFamily,
+                fontWeight = FontWeight.Normal,
+                fontSize = 15.sp,
+                minFontSize = 12.sp,
+                color = SecondaryLabel,
                 modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .navigationBarsPadding()
-                    .padding(top = topPadding, bottom = 32.dp, start = 16.dp, end = 16.dp)
-            ) {
-                OnyxHorizontalText(
-                    text = "رموزك محفوظة على هذا الجهاز · $accountsCount حساب",
-                    fontFamily = ThmanyahSerifTextFamily,
-                    fontWeight = FontWeight.Normal,
-                    fontSize = 15.sp,
-                    minFontSize = 12.sp,
-                    color = SecondaryLabel,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 8.dp, bottom = 16.dp)
-                )
-
-                // ---- Folder ----
-                SectionHeader("مجلد النسخ")
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onyxCardSurface(CardShape)
-                ) {
-                    ActionRow(
-                        icon = Icons.Outlined.Folder,
-                        title = if (folderReady) "مجلد Onyx جاهز" else "اختيار مكان مجلد Onyx",
-                        subtitle = if (folderReady) "يُحفظ كل ملف .ox داخل المجلد الرسمي للتطبيق"
-                        else "يطلب التطبيق إذناً مرة واحدة ثم ينشئ مجلد Onyx",
-                        testTag = "backup_choose_folder",
-                        trailing = {
-                            if (folderReady) {
-                                Icon(Icons.Outlined.Check, null, tint = SystemGreen, modifier = Modifier.size(18.dp))
-                            } else {
-                                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, null, tint = TertiaryLabel, modifier = Modifier.size(18.dp))
-                            }
-                        },
-                        onClick = { pendingAction = null; onSystemPickerLaunched(); folderPicker.launch(null) }
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // ---- Vault ----
-                SectionHeader("الخزنة المشفرة (.ox)")
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onyxCardSurface(CardShape)
-                ) {
-                    ActionRow(
-                        icon = Icons.Outlined.Lock,
-                        title = "تصدير خزنة",
-                        subtitle = "تشفير AES-256 بكلمة مرور تختارها",
-                        testTag = "backup_export_vault_btn",
-                        onClick = { startExport() }
-                    )
-                    HorizontalDivider(thickness = 0.5.dp, color = Separator, modifier = Modifier.padding(horizontal = 16.dp))
-                    ActionRow(
-                        icon = Icons.Outlined.UploadFile,
-                        title = "استيراد خزنة",
-                        subtitle = "اختر ملف .ox وأدخل كلمة المرور",
-                        testTag = "backup_import_vault_btn",
-                        onClick = { pickedImportUri = null; showImportSheet = true }
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onyxCardSurface(CardShape)
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Icon(Icons.Outlined.Lock, null, tint = OnyxAccent, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        text = "المفتاح يُشتق من كلمة مرورك (PBKDF2 · 200 ألف تكرار) ولا يُحفظ في أي مكان. بدونها لا يمكن لأحد — ولا Onyx — فتح الملف.",
-                        fontFamily = ThmanyahSerifTextFamily,
-                        fontSize = 13.sp,
-                        color = SecondaryLabel,
-                        lineHeight = 19.sp
-                    )
-                }
-            }
-
-            TopVignetteOverlay()
-
-            FloatingHeaderCapsule(
-                title = "النسخ الاحتياطي",
-                trailingIcon = { CapsuleCloseButton(onClick = onBack, testTag = "backup_back_button") },
-                modifier = Modifier.align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .padding(start = 8.dp, bottom = 16.dp)
             )
 
-            // ---- Sheets ----
-            if (showExportSheet) {
-                PasswordSheet(
-                    title = "تصدير الخزنة",
-                    subtitle = "اختر كلمة مرور قوية لتشفير $accountsCount حساب",
-                    confirmLabel = "تصدير",
-                    requireConfirm = true,
-                    onDismiss = { showExportSheet = false },
-                    onConfirm = { pwd -> showExportSheet = false; onExport(pwd) }
+            // ---- Folder ----
+            SectionHeader(stringResource(R.string.backup_section_folder))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onyxCardSurface(CardShape)
+            ) {
+                ActionRow(
+                    icon = Icons.Outlined.Folder,
+                    title = stringResource(if (folderReady) R.string.backup_folder_ready_title else R.string.backup_folder_pick_title),
+                    subtitle = stringResource(if (folderReady) R.string.backup_folder_ready_subtitle else R.string.backup_folder_pick_subtitle),
+                    testTag = "backup_choose_folder",
+                    trailing = {
+                        if (folderReady) {
+                            Icon(Icons.Outlined.Check, null, tint = SystemGreen, modifier = Modifier.size(18.dp))
+                        } else {
+                            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = TertiaryLabel, modifier = Modifier.size(18.dp))
+                        }
+                    },
+                    onClick = { pendingAction = null; onSystemPickerLaunched(); folderPicker.launch(null) }
                 )
             }
 
-            if (showImportSheet) {
-                ImportSheet(
-                    pickedUri = pickedImportUri,
-                    onPickFile = { onSystemPickerLaunched(); filePicker.launch(arrayOf("*/*")) },
-                    onDismiss = { showImportSheet = false; pickedImportUri = null },
-                    onConfirm = { pwd ->
-                        val uri = pickedImportUri
-                        showImportSheet = false
-                        pickedImportUri = null
-                        if (uri != null) onImport(uri, pwd)
-                    }
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // ---- Vault ----
+            SectionHeader(stringResource(R.string.backup_section_vault))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onyxCardSurface(CardShape)
+            ) {
+                ActionRow(
+                    icon = Icons.Outlined.Lock,
+                    title = stringResource(R.string.backup_export_title),
+                    subtitle = stringResource(R.string.backup_export_subtitle),
+                    testTag = "backup_export_vault_btn",
+                    onClick = { startExport() }
+                )
+                HorizontalDivider(thickness = 0.5.dp, color = Separator, modifier = Modifier.padding(horizontal = 16.dp))
+                ActionRow(
+                    icon = Icons.Outlined.UploadFile,
+                    title = stringResource(R.string.backup_import_title),
+                    subtitle = stringResource(R.string.backup_import_subtitle),
+                    testTag = "backup_import_vault_btn",
+                    onClick = { pickedImportUri = null; showImportSheet = true }
                 )
             }
 
-            vaultResult?.let { result ->
-                ResultSheet(result = result, onDismiss = onClearResult)
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onyxCardSurface(CardShape)
+                    .padding(16.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                Icon(Icons.Outlined.Lock, null, tint = OnyxAccent, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = stringResource(R.string.backup_kdf_notice),
+                    fontFamily = ThmanyahSerifTextFamily,
+                    fontSize = 13.sp,
+                    color = SecondaryLabel,
+                    lineHeight = 19.sp
+                )
             }
+        }
+
+        TopVignetteOverlay()
+
+        FloatingHeaderCapsule(
+            title = stringResource(R.string.backup_header_title),
+            trailingIcon = { CapsuleCloseButton(onClick = onBack, testTag = "backup_back_button") },
+            modifier = Modifier.align(Alignment.TopCenter)
+        )
+
+        // ---- Sheets ----
+        if (showExportSheet) {
+            PasswordSheet(
+                title = stringResource(R.string.backup_export_sheet_title),
+                subtitle = stringResource(R.string.backup_export_sheet_subtitle, accountsCountText),
+                confirmLabel = stringResource(R.string.backup_export_confirm),
+                requireConfirm = true,
+                onDismiss = { showExportSheet = false },
+                onConfirm = { pwd -> showExportSheet = false; onExport(pwd) }
+            )
+        }
+
+        if (showImportSheet) {
+            ImportSheet(
+                pickedUri = pickedImportUri,
+                onPickFile = { onSystemPickerLaunched(); filePicker.launch(arrayOf("*/*")) },
+                onDismiss = { showImportSheet = false; pickedImportUri = null },
+                onConfirm = { pwd ->
+                    val uri = pickedImportUri
+                    showImportSheet = false
+                    pickedImportUri = null
+                    if (uri != null) onImport(uri, pwd)
+                }
+            )
+        }
+
+        vaultResult?.let { result ->
+            ResultSheet(result = result, onDismiss = onClearResult)
         }
     }
 }
@@ -255,7 +257,7 @@ private fun ActionRow(
     testTag: String,
     onClick: () -> Unit,
     trailing: @Composable () -> Unit = {
-        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, null, tint = TertiaryLabel, modifier = Modifier.size(18.dp))
+        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = TertiaryLabel, modifier = Modifier.size(18.dp))
     }
 ) {
     Row(
@@ -321,15 +323,13 @@ private fun OnyxSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.()
         }
     ) {
         ConfigureEdgeToEdgeDialogWindow()
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-                content = content
-            )
-            Spacer(modifier = Modifier.height(24.dp))
-        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            content = content
+        )
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
@@ -383,7 +383,7 @@ private fun PasswordField(
         }
         Icon(
             imageVector = if (visible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-            contentDescription = null,
+            contentDescription = stringResource(R.string.cd_toggle_secret_visibility),
             tint = SecondaryLabel,
             modifier = Modifier
                 .size(20.dp)
@@ -444,13 +444,13 @@ private fun PasswordSheet(
 
     OnyxSheet(onDismiss = onDismiss) {
         SheetTitle(title, subtitle)
-        PasswordField(pwd, { pwd = it }, "كلمة المرور (6 أحرف على الأقل)", "vault_password")
+        PasswordField(pwd, { pwd = it }, stringResource(R.string.backup_password_placeholder), "vault_password")
         if (requireConfirm) {
             Spacer(modifier = Modifier.height(10.dp))
-            PasswordField(confirm, { confirm = it }, "تأكيد كلمة المرور", "vault_password_confirm")
+            PasswordField(confirm, { confirm = it }, stringResource(R.string.backup_password_confirm_placeholder), "vault_password_confirm")
             if (confirm.isNotEmpty() && confirm != pwd) {
                 Text(
-                    text = "كلمتا المرور غير متطابقتين",
+                    text = stringResource(R.string.backup_password_mismatch),
                     fontFamily = ThmanyahSansFamily,
                     fontSize = 12.sp,
                     color = SystemRed,
@@ -461,7 +461,7 @@ private fun PasswordSheet(
         Spacer(modifier = Modifier.height(18.dp))
         PrimaryButton(confirmLabel, valid, "vault_confirm_button") { onConfirm(pwd.toCharArray()) }
         Spacer(modifier = Modifier.height(10.dp))
-        SecondaryButton("إلغاء", onDismiss)
+        SecondaryButton(stringResource(R.string.action_cancel), onDismiss)
     }
 }
 
@@ -476,7 +476,10 @@ private fun ImportSheet(
     val fileName = pickedUri?.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':')
 
     OnyxSheet(onDismiss = onDismiss) {
-        SheetTitle("استيراد خزنة", "اختر ملف .ox من هاتفك ثم أدخل كلمة المرور")
+        SheetTitle(
+            stringResource(R.string.backup_import_sheet_title),
+            stringResource(R.string.backup_import_sheet_subtitle)
+        )
 
         // Upload box
         Column(
@@ -500,7 +503,7 @@ private fun ImportSheet(
             )
             Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = fileName ?: "اضغط لاختيار الملف",
+                text = fileName ?: stringResource(R.string.backup_import_pick_prompt),
                 fontFamily = ThmanyahSansFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 15.sp,
@@ -514,11 +517,11 @@ private fun ImportSheet(
         }
 
         Spacer(modifier = Modifier.height(14.dp))
-        PasswordField(pwd, { pwd = it }, "كلمة مرور الخزنة", "import_password")
+        PasswordField(pwd, { pwd = it }, stringResource(R.string.backup_import_password_placeholder), "import_password")
         Spacer(modifier = Modifier.height(18.dp))
-        PrimaryButton("استيراد", pickedUri != null && pwd.isNotEmpty(), "import_confirm_button") { onConfirm(pwd.toCharArray()) }
+        PrimaryButton(stringResource(R.string.backup_import_confirm), pickedUri != null && pwd.isNotEmpty(), "import_confirm_button") { onConfirm(pwd.toCharArray()) }
         Spacer(modifier = Modifier.height(10.dp))
-        SecondaryButton("إلغاء", onDismiss)
+        SecondaryButton(stringResource(R.string.action_cancel), onDismiss)
     }
 }
 
@@ -546,7 +549,7 @@ private fun ResultSheet(result: OnyxViewModel.VaultResult, onDismiss: () -> Unit
             }
             Spacer(modifier = Modifier.height(14.dp))
             Text(
-                text = if (success) "تم بنجاح" else "لم تكتمل العملية",
+                text = stringResource(if (success) R.string.backup_result_success_title else R.string.backup_result_error_title),
                 fontFamily = ThmanyahSerifDisplayFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 20.sp,
@@ -560,7 +563,7 @@ private fun ResultSheet(result: OnyxViewModel.VaultResult, onDismiss: () -> Unit
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 6.dp, bottom = 20.dp)
             )
-            PrimaryButton("حسناً", true, "vault_result_ok", onDismiss)
+            PrimaryButton(stringResource(R.string.action_ok), true, "vault_result_ok", onDismiss)
         }
     }
 }

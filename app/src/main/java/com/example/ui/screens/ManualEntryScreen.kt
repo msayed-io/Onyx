@@ -17,7 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
@@ -38,6 +38,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -45,6 +47,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.model.OnyxAccount
 import com.example.ui.components.CapsuleCloseButton
 import com.example.ui.components.CardShape
@@ -84,332 +87,354 @@ fun ManualEntryScreen(
     val isEdit = existing != null
     val canSave = issuer.isNotBlank() && accountName.isNotBlank() && secretKey.isNotBlank()
 
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        OnyxAtmosphericBackground(
-            modifier = modifier,
-            topGlowIntensity = 1.0f
+    OnyxAtmosphericBackground(
+        modifier = modifier,
+        topGlowIntensity = 1.0f
+    ) {
+        val topPadding = onyxHeaderContentTopPadding(16.dp)
+        // Scrollable Content - padded to avoid overlapping floating capsules
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(top = topPadding, bottom = 32.dp, start = 16.dp, end = 16.dp)
         ) {
-            val topPadding = onyxHeaderContentTopPadding(16.dp)
-            // Scrollable Content - padded to avoid overlapping floating capsules
+            Text(
+                text = stringResource(if (isEdit) R.string.manual_subtitle_edit else R.string.manual_subtitle_new),
+                fontFamily = ThmanyahSerifTextFamily,
+                fontSize = 15.sp,
+                color = SecondaryLabel,
+                modifier = Modifier.padding(start = 8.dp, bottom = 16.dp)
+            )
+
+            // Section 1: Account Details
+            Text(
+                text = stringResource(R.string.manual_section_account),
+                fontFamily = ThmanyahSerifTextFamily,
+                fontWeight = FontWeight.Medium,
+                fontSize = 13.sp,
+                color = SecondaryLabel,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+            )
+
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .navigationBarsPadding()
-                    .padding(top = topPadding, bottom = 32.dp, start = 16.dp, end = 16.dp)
+                    .fillMaxWidth()
+                    .onyxCardSurface(CardShape)
             ) {
-                Text(
-                    text = if (isEdit) "عدّل بيانات الحساب ثم احفظ" else "أدخل بيانات حسابك يدوياً",
-                    fontFamily = ThmanyahSerifTextFamily,
-                    fontSize = 15.sp,
-                    color = SecondaryLabel,
-                    modifier = Modifier.padding(start = 8.dp, bottom = 16.dp)
-                )
-
-                // Section 1: بيانات الحساب
-                Text(
-                    text = "بيانات الحساب",
-                    fontFamily = ThmanyahSerifTextFamily,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 13.sp,
-                    color = SecondaryLabel,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                )
-
-                Column(
+                // Issuer Row
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .onyxCardSurface(CardShape)
+                        .height(52.dp)
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Issuer Row
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "الجهة",
+                    Text(
+                        text = stringResource(R.string.manual_label_issuer),
+                        fontFamily = ThmanyahSansFamily,
+                        fontSize = 16.sp,
+                        color = Label,
+                        modifier = Modifier.width(80.dp)
+                    )
+                    BasicTextField(
+                        value = issuer,
+                        onValueChange = { issuer = it },
+                        singleLine = true,
+                        textStyle = TextStyle(
                             fontFamily = ThmanyahSansFamily,
                             fontSize = 16.sp,
-                            color = Label,
-                            modifier = Modifier.width(76.dp)
-                        )
+                            color = Label
+                        ),
+                        cursorBrush = SolidColor(OnyxAccent),
+                        modifier = Modifier
+                            .testTag("input_issuer")
+                            .weight(1f)
+                    )
+                }
+
+                HorizontalDivider(thickness = 0.5.dp, color = Separator, modifier = Modifier.padding(horizontal = 16.dp))
+
+                // Account Row
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.manual_label_account),
+                        fontFamily = ThmanyahSansFamily,
+                        fontSize = 16.sp,
+                        color = Label,
+                        modifier = Modifier.width(80.dp)
+                    )
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                         BasicTextField(
-                            value = issuer,
-                            onValueChange = { issuer = it },
+                            value = accountName,
+                            onValueChange = { accountName = it },
                             singleLine = true,
                             textStyle = TextStyle(
                                 fontFamily = ThmanyahSansFamily,
-                                fontSize = 16.sp,
+                                fontSize = 15.sp,
                                 color = Label
                             ),
                             cursorBrush = SolidColor(OnyxAccent),
                             modifier = Modifier
-                                .testTag("input_issuer")
-                                .weight(1f)
-                        )
-                    }
-
-                    HorizontalDivider(thickness = 0.5.dp, color = Separator, modifier = Modifier.padding(horizontal = 16.dp))
-
-                    // Account Row
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "الحساب",
-                            fontFamily = ThmanyahSansFamily,
-                            fontSize = 16.sp,
-                            color = Label,
-                            modifier = Modifier.width(76.dp)
-                        )
-                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                            BasicTextField(
-                                value = accountName,
-                                onValueChange = { accountName = it },
-                                singleLine = true,
-                                textStyle = TextStyle(
-                                    fontFamily = ThmanyahSansFamily,
-                                    fontSize = 15.sp,
-                                    color = Label
-                                ),
-                                cursorBrush = SolidColor(OnyxAccent),
-                                modifier = Modifier
-                                    .testTag("input_account_name")
-                                    .weight(1f),
-                                decorationBox = { inner ->
-                                    if (accountName.isEmpty()) Text(text = "name@email.com", fontFamily = ThmanyahSansFamily, fontSize = 14.sp, color = TertiaryLabel)
-                                    inner()
+                                .testTag("input_account_name")
+                                .weight(1f),
+                            decorationBox = { inner ->
+                                if (accountName.isEmpty()) {
+                                    Text(
+                                        text = stringResource(R.string.manual_placeholder_account),
+                                        fontFamily = ThmanyahSansFamily,
+                                        fontSize = 14.sp,
+                                        color = TertiaryLabel
+                                    )
                                 }
-                            )
-                        }
-                    }
-
-                    HorizontalDivider(thickness = 0.5.dp, color = Separator, modifier = Modifier.padding(horizontal = 16.dp))
-
-                    // Secret Key Row
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "المفتاح",
-                            fontFamily = ThmanyahSansFamily,
-                            fontSize = 16.sp,
-                            color = Label,
-                            modifier = Modifier.width(76.dp)
-                        )
-                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                            BasicTextField(
-                                value = secretKey,
-                                onValueChange = { secretKey = it },
-                                singleLine = true,
-                                visualTransformation = if (isSecretVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                                textStyle = TextStyle(
-                                    fontFamily = ThmanyahSansFamily,
-                                    fontSize = 14.sp,
-                                    letterSpacing = 1.sp,
-                                    color = Label
-                                ),
-                                cursorBrush = SolidColor(OnyxAccent),
-                                modifier = Modifier
-                                    .testTag("input_secret_key")
-                                    .weight(1f),
-                                decorationBox = { inner ->
-                                    if (secretKey.isEmpty()) Text(text = "Base32 key", fontFamily = ThmanyahSansFamily, fontSize = 14.sp, color = TertiaryLabel)
-                                    inner()
-                                }
-                            )
-                        }
-                        IconButton(
-                            onClick = { isSecretVisible = !isSecretVisible },
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (isSecretVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                contentDescription = "تبديل الرؤية",
-                                tint = SecondaryLabel,
-                                modifier = Modifier.size(19.dp)
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // Section 2: الإعدادات المتقدمة
-                Text(
-                    text = "الإعدادات المتقدمة",
-                    fontFamily = ThmanyahSerifTextFamily,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 13.sp,
-                    color = SecondaryLabel,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                )
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onyxCardSurface(CardShape)
-                ) {
-                    // Type Row
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(text = "النوع", fontFamily = ThmanyahSansFamily, fontSize = 16.sp, color = Label)
-                        Text(text = "TOTP", fontFamily = ThmanyahSansFamily, fontSize = 15.sp, color = SecondaryLabel)
-                    }
-
-                    HorizontalDivider(thickness = 0.5.dp, color = Separator, modifier = Modifier.padding(horizontal = 16.dp))
-
-                    // Algorithm Row (Toggleable)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .clickable {
-                                algorithm = when (algorithm) {
-                                    "SHA-1" -> "SHA-256"
-                                    "SHA-256" -> "SHA-512"
-                                    else -> "SHA-1"
-                                }
+                                inner()
                             }
-                            .padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(text = "الخوارزمية", fontFamily = ThmanyahSansFamily, fontSize = 16.sp, color = Label)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(text = algorithm, fontFamily = ThmanyahSansFamily, fontSize = 15.sp, color = OnyxAccent)
-                            Icon(imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = null, tint = SecondaryLabel, modifier = Modifier.size(18.dp))
-                        }
-                    }
-
-                    HorizontalDivider(thickness = 0.5.dp, color = Separator, modifier = Modifier.padding(horizontal = 16.dp))
-
-                    // Digits Row (Toggleable 6 / 8)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .clickable { digits = if (digits == 6) 8 else 6 }
-                            .padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(text = "الأرقام", fontFamily = ThmanyahSansFamily, fontSize = 16.sp, color = Label)
-                        Text(text = "$digits", fontFamily = ThmanyahSansFamily, fontSize = 15.sp, color = OnyxAccent, style = TextStyle(fontFeatureSettings = "tnum"))
-                    }
-
-                    HorizontalDivider(thickness = 0.5.dp, color = Separator, modifier = Modifier.padding(horizontal = 16.dp))
-
-                    // Period Row (cycles 30 → 60 → 90 → 15 → 30)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .clickable {
-                                period = when (period) {
-                                    30 -> 60
-                                    60 -> 90
-                                    90 -> 15
-                                    else -> 30
-                                }
-                            }
-                            .padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(text = "الفترة", fontFamily = ThmanyahSansFamily, fontSize = 16.sp, color = Label)
-                        Text(text = "$period ثانية", fontFamily = ThmanyahSansFamily, fontSize = 15.sp, color = OnyxAccent, style = TextStyle(fontFeatureSettings = "tnum"))
+                        )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                HorizontalDivider(thickness = 0.5.dp, color = Separator, modifier = Modifier.padding(horizontal = 16.dp))
 
-                errorMessage?.let { msg ->
-                    Text(
-                        text = msg,
-                        fontFamily = ThmanyahSansFamily,
-                        fontSize = 13.sp,
-                        color = SystemRed,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
-
-                Text(
-                    text = "يُخزَّن المفتاح مشفّراً على هذا الجهاز عبر Android Keystore ولا يغادره.",
-                    fontFamily = ThmanyahSerifTextFamily,
-                    fontSize = 12.sp,
-                    color = TertiaryLabel,
-                    lineHeight = 16.sp,
+                // Secret Key Row
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp)
-                )
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // Bottom CTA Button
-                Button(
-                    onClick = {
-                        errorMessage = onSave(issuer, accountName, secretKey, algorithm, digits, period)
-                    },
-                    enabled = canSave,
-                    modifier = Modifier
-                        .testTag("manual_entry_bottom_add_button")
-                        .fillMaxWidth()
-                        .height(50.dp),
-                    shape = RoundedCornerShape(percent = 50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = OnyxAccent,
-                        contentColor = OnOnyxAccent,
-                        disabledContainerColor = OnyxAccent.copy(alpha = 0.35f),
-                        disabledContentColor = OnOnyxAccent.copy(alpha = 0.6f)
-                    ),
-                    elevation = ButtonDefaults.buttonElevation(0.dp)
+                        .height(52.dp)
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (isEdit) "حفظ التعديلات" else "إضافة الحساب",
+                        text = stringResource(R.string.manual_label_secret),
                         fontFamily = ThmanyahSansFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 17.sp,
-                        color = OnOnyxAccent,
-                        maxLines = 1,
-                        softWrap = false
+                        fontSize = 16.sp,
+                        color = Label,
+                        modifier = Modifier.width(80.dp)
                     )
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        BasicTextField(
+                            value = secretKey,
+                            onValueChange = { secretKey = it },
+                            singleLine = true,
+                            visualTransformation = if (isSecretVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                            textStyle = TextStyle(
+                                fontFamily = ThmanyahSansFamily,
+                                fontSize = 14.sp,
+                                letterSpacing = 1.sp,
+                                color = Label
+                            ),
+                            cursorBrush = SolidColor(OnyxAccent),
+                            modifier = Modifier
+                                .testTag("input_secret_key")
+                                .weight(1f),
+                            decorationBox = { inner ->
+                                if (secretKey.isEmpty()) {
+                                    Text(
+                                        text = stringResource(R.string.manual_placeholder_secret),
+                                        fontFamily = ThmanyahSansFamily,
+                                        fontSize = 14.sp,
+                                        color = TertiaryLabel
+                                    )
+                                }
+                                inner()
+                            }
+                        )
+                    }
+                    IconButton(
+                        onClick = { isSecretVisible = !isSecretVisible },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isSecretVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                            contentDescription = stringResource(R.string.cd_toggle_secret_visibility),
+                            tint = SecondaryLabel,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
                 }
-
-                Spacer(modifier = Modifier.height(16.dp))
             }
 
-            // Top Vignette Overlay for smooth scrolling behind floating header
-            TopVignetteOverlay()
+            Spacer(modifier = Modifier.height(24.dp))
 
-            // Floating Top Header Capsule
-            FloatingHeaderCapsule(
-                title = if (isEdit) "تعديل الحساب" else "حساب جديد",
-                trailingIcon = {
-                    CapsuleCloseButton(onClick = onCancel, testTag = "manual_entry_cancel_button", contentDescription = "إلغاء")
-                },
-                modifier = Modifier.align(Alignment.TopCenter)
+            // Section 2: Advanced Settings
+            Text(
+                text = stringResource(R.string.manual_section_advanced),
+                fontFamily = ThmanyahSerifTextFamily,
+                fontWeight = FontWeight.Medium,
+                fontSize = 13.sp,
+                color = SecondaryLabel,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
             )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onyxCardSurface(CardShape)
+            ) {
+                // Type Row
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(text = stringResource(R.string.manual_label_type), fontFamily = ThmanyahSansFamily, fontSize = 16.sp, color = Label)
+                    Text(text = "TOTP", fontFamily = ThmanyahSansFamily, fontSize = 15.sp, color = SecondaryLabel)
+                }
+
+                HorizontalDivider(thickness = 0.5.dp, color = Separator, modifier = Modifier.padding(horizontal = 16.dp))
+
+                // Algorithm Row (Toggleable)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .clickable {
+                            algorithm = when (algorithm) {
+                                "SHA-1" -> "SHA-256"
+                                "SHA-256" -> "SHA-512"
+                                else -> "SHA-1"
+                            }
+                        }
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(text = stringResource(R.string.manual_label_algorithm), fontFamily = ThmanyahSansFamily, fontSize = 16.sp, color = Label)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(text = algorithm, fontFamily = ThmanyahSansFamily, fontSize = 15.sp, color = OnyxAccent)
+                        Icon(imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = SecondaryLabel, modifier = Modifier.size(18.dp))
+                    }
+                }
+
+                HorizontalDivider(thickness = 0.5.dp, color = Separator, modifier = Modifier.padding(horizontal = 16.dp))
+
+                // Digits Row (Toggleable 6 / 8)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .clickable { digits = if (digits == 6) 8 else 6 }
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(text = stringResource(R.string.manual_label_digits), fontFamily = ThmanyahSansFamily, fontSize = 16.sp, color = Label)
+                    Text(text = "$digits", fontFamily = ThmanyahSansFamily, fontSize = 15.sp, color = OnyxAccent, style = TextStyle(fontFeatureSettings = "tnum"))
+                }
+
+                HorizontalDivider(thickness = 0.5.dp, color = Separator, modifier = Modifier.padding(horizontal = 16.dp))
+
+                // Period Row (cycles 30 → 60 → 90 → 15 → 30)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .clickable {
+                            period = when (period) {
+                                30 -> 60
+                                60 -> 90
+                                90 -> 15
+                                else -> 30
+                            }
+                        }
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(text = stringResource(R.string.manual_label_period), fontFamily = ThmanyahSansFamily, fontSize = 16.sp, color = Label)
+                    Text(
+                        text = pluralStringResource(R.plurals.seconds_value, period, period),
+                        fontFamily = ThmanyahSansFamily,
+                        fontSize = 15.sp,
+                        color = OnyxAccent,
+                        style = TextStyle(fontFeatureSettings = "tnum")
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            errorMessage?.let { msg ->
+                Text(
+                    text = msg,
+                    fontFamily = ThmanyahSansFamily,
+                    fontSize = 13.sp,
+                    color = SystemRed,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
+
+            Text(
+                text = stringResource(R.string.manual_keystore_notice),
+                fontFamily = ThmanyahSerifTextFamily,
+                fontSize = 12.sp,
+                color = TertiaryLabel,
+                lineHeight = 16.sp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp)
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // Bottom CTA Button
+            Button(
+                onClick = {
+                    errorMessage = onSave(issuer, accountName, secretKey, algorithm, digits, period)
+                },
+                enabled = canSave,
+                modifier = Modifier
+                    .testTag("manual_entry_bottom_add_button")
+                    .fillMaxWidth()
+                    .height(50.dp),
+                shape = RoundedCornerShape(percent = 50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = OnyxAccent,
+                    contentColor = OnOnyxAccent,
+                    disabledContainerColor = OnyxAccent.copy(alpha = 0.35f),
+                    disabledContentColor = OnOnyxAccent.copy(alpha = 0.6f)
+                ),
+                elevation = ButtonDefaults.buttonElevation(0.dp)
+            ) {
+                Text(
+                    text = stringResource(if (isEdit) R.string.manual_cta_save else R.string.manual_cta_add),
+                    fontFamily = ThmanyahSansFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 17.sp,
+                    color = OnOnyxAccent,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
         }
+
+        // Top Vignette Overlay for smooth scrolling behind floating header
+        TopVignetteOverlay()
+
+        // Floating Top Header Capsule
+        FloatingHeaderCapsule(
+            title = stringResource(if (isEdit) R.string.manual_header_edit else R.string.manual_header_new),
+            trailingIcon = {
+                CapsuleCloseButton(
+                    onClick = onCancel,
+                    testTag = "manual_entry_cancel_button",
+                    contentDescription = stringResource(R.string.cd_cancel)
+                )
+            },
+            modifier = Modifier.align(Alignment.TopCenter)
+        )
     }
 }

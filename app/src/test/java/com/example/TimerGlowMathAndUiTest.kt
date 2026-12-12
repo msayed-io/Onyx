@@ -125,7 +125,39 @@ class TimerGlowMathAndUiTest {
         )
         composeRule.mainClock.advanceTimeByFrame()
         composeRule.onNodeWithText("Vercel").assertIsDisplayed()
-        composeRule.onNodeWithText("1 ثانية").assertIsDisplayed()
+        composeRule.onNodeWithText("1 second").assertIsDisplayed()
         composeRule.onNodeWithText(expectedCode).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "ar")
+    fun `code detail screen displays Arabic localization under Arabic locale`() {
+        val account = OnyxAccount(
+            id = "acc_ar",
+            issuer = "Vercel",
+            accountName = "team@vercel.app",
+            secret = "JBSWY3DPEHPK3PXP",
+            algorithm = "SHA-1",
+            digits = 6,
+            period = 30
+        )
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            MyApplicationTheme {
+                CodeDetailScreen(
+                    account = account,
+                    currentTimeSeconds = 59L,
+                    isCopied = false,
+                    onBack = {},
+                    onCopy = {},
+                    onEdit = {},
+                    onDelete = {}
+                )
+            }
+        }
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.onNodeWithText("Vercel").assertIsDisplayed()
+        composeRule.onNodeWithText("١ ثانية").assertIsDisplayed()
+        composeRule.onNodeWithText("الرمز").assertIsDisplayed()
     }
 }

@@ -28,18 +28,17 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.crypto.TotpGenerator
 import com.example.model.OnyxAccount
 import com.example.ui.components.AccountCodeCard
@@ -89,160 +88,158 @@ fun TotpExplanationScreen(
         algorithm = previewAccount.algorithm
     )?.let { TotpGenerator.formatCodeWithDot(it) } ?: "482 · 913"
 
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        OnyxAtmosphericBackground(
-            modifier = modifier,
-            topGlowIntensity = 1.1f,
-            hasLowerAmbientGlow = true
+    OnyxAtmosphericBackground(
+        modifier = modifier,
+        topGlowIntensity = 1.1f,
+        hasLowerAmbientGlow = true
+    ) {
+        val topPadding = onyxHeaderContentTopPadding(16.dp)
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(top = topPadding, bottom = 28.dp, start = 24.dp, end = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            val topPadding = onyxHeaderContentTopPadding(16.dp)
+            Spacer(modifier = Modifier.height(12.dp))
 
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .navigationBarsPadding()
-                    .padding(top = topPadding, bottom = 28.dp, start = 24.dp, end = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    OnyxHeroLogo(size = 80.dp, cornerRadius = 22.dp)
-
-                    Spacer(modifier = Modifier.height(24.dp))
-
-                    OnyxHorizontalText(
-                        text = "الرياضيات، ببساطة.",
-                        fontFamily = ThmanyahSerifDisplayFamily,
-                        fontWeight = FontWeight.Black,
-                        fontSize = 30.sp,
-                        minFontSize = 20.sp,
-                        color = Label,
-                        textAlign = TextAlign.Center
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = "مفتاحك والوقت يولّدان رمزاً متجدداً على جهازك فقط.",
-                        fontFamily = ThmanyahSerifTextFamily,
-                        fontWeight = FontWeight.Normal,
-                        fontSize = 16.sp,
-                        color = SecondaryLabel,
-                        lineHeight = 23.sp,
-                        textAlign = TextAlign.Center
-                    )
-
-                    Spacer(modifier = Modifier.height(28.dp))
-
-                    // Exact MainScreen verification card design
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .onyxCardSurface(CardShape)
-                    ) {
-                        AccountCodeCard(
-                            account = previewAccount,
-                            formattedCode = formattedCode,
-                            remainingSeconds = remainingSeconds,
-                            isCopied = false,
-                            onCopy = {},
-                            onOpenDetails = {}
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    // Minimal horizontal 3-step summary without text clutter
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .onyxCardSurface(CardShape)
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        StepPill(icon = Icons.Outlined.Key, label = "المفتاح")
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
-                            contentDescription = null,
-                            tint = TertiaryLabel,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        StepPill(icon = Icons.Outlined.Schedule, label = "٣٠ ثانية")
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
-                            contentDescription = null,
-                            tint = TertiaryLabel,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        StepPill(icon = Icons.Outlined.Shield, label = "رمز فوري", highlight = true)
-                    }
-                }
+                OnyxHeroLogo(size = 80.dp, cornerRadius = 22.dp)
 
                 Spacer(modifier = Modifier.height(24.dp))
 
+                OnyxHorizontalText(
+                    text = stringResource(R.string.totp_title),
+                    fontFamily = ThmanyahSerifDisplayFamily,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 30.sp,
+                    minFontSize = 20.sp,
+                    color = Label,
+                    textAlign = TextAlign.Center
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    text = stringResource(R.string.totp_subtitle),
+                    fontFamily = ThmanyahSerifTextFamily,
+                    fontWeight = FontWeight.Normal,
+                    fontSize = 16.sp,
+                    color = SecondaryLabel,
+                    lineHeight = 23.sp,
+                    textAlign = TextAlign.Center
+                )
+
+                Spacer(modifier = Modifier.height(28.dp))
+
+                // Exact MainScreen verification card design
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onyxCardSurface(CardShape)
                 ) {
-                    Button(
-                        onClick = onContinue,
-                        modifier = Modifier
-                            .testTag("totp_math_continue_button")
-                            .fillMaxWidth()
-                            .height(50.dp),
-                        shape = RoundedCornerShape(percent = 50),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = OnyxAccent,
-                            contentColor = OnOnyxAccent
-                        ),
-                        elevation = ButtonDefaults.buttonElevation(0.dp)
-                    ) {
-                        Text(
-                            text = "متابعة",
-                            fontFamily = ThmanyahSansFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 17.sp,
-                            color = OnOnyxAccent,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Text(
-                        text = "تخطي",
-                        fontFamily = ThmanyahSansFamily,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 16.sp,
-                        color = OnyxAccent,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier
-                            .testTag("totp_math_skip_button")
-                            .clickable { onSkip() }
-                            .padding(8.dp)
+                    AccountCodeCard(
+                        account = previewAccount,
+                        formattedCode = formattedCode,
+                        remainingSeconds = remainingSeconds,
+                        isCopied = false,
+                        onCopy = {},
+                        onOpenDetails = {}
                     )
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Minimal horizontal 3-step summary without text clutter
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onyxCardSurface(CardShape)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    StepPill(icon = Icons.Outlined.Key, label = stringResource(R.string.totp_step_key))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                        contentDescription = null,
+                        tint = TertiaryLabel,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    StepPill(icon = Icons.Outlined.Schedule, label = stringResource(R.string.totp_step_30s))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                        contentDescription = null,
+                        tint = TertiaryLabel,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    StepPill(icon = Icons.Outlined.Shield, label = stringResource(R.string.totp_step_code), highlight = true)
                 }
             }
 
-            TopVignetteOverlay()
+            Spacer(modifier = Modifier.height(24.dp))
 
-            FloatingHeaderCapsule(
-                title = "كيف يعمل؟",
-                trailingIcon = {
-                    CapsuleCloseButton(onClick = onBack, testTag = "totp_math_back_button")
-                },
-                modifier = Modifier.align(Alignment.TopCenter)
-            )
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Button(
+                    onClick = onContinue,
+                    modifier = Modifier
+                        .testTag("totp_math_continue_button")
+                        .fillMaxWidth()
+                        .height(50.dp),
+                    shape = RoundedCornerShape(percent = 50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = OnyxAccent,
+                        contentColor = OnOnyxAccent
+                    ),
+                    elevation = ButtonDefaults.buttonElevation(0.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_continue),
+                        fontFamily = ThmanyahSansFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 17.sp,
+                        color = OnOnyxAccent,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Text(
+                    text = stringResource(R.string.action_skip),
+                    fontFamily = ThmanyahSansFamily,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 16.sp,
+                    color = OnyxAccent,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier
+                        .testTag("totp_math_skip_button")
+                        .clickable { onSkip() }
+                        .padding(8.dp)
+                )
+            }
         }
+
+        TopVignetteOverlay()
+
+        FloatingHeaderCapsule(
+            title = stringResource(R.string.totp_header_title),
+            trailingIcon = {
+                CapsuleCloseButton(onClick = onBack, testTag = "totp_math_back_button")
+            },
+            modifier = Modifier.align(Alignment.TopCenter)
+        )
     }
 }
 

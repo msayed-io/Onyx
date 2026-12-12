@@ -38,7 +38,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,14 +48,14 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.example.R
 import com.example.camera.QrScannerEngine
 import com.example.ui.components.CapsuleCloseButton
 import com.example.ui.components.FloatingHeaderCapsule
@@ -98,33 +97,32 @@ fun QrScannerScreen(
         label = "laser_y"
     )
 
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        if (cameraPermissionState.status.isGranted) {
-            // FIXED: Shared PreviewView instance - was creating two different views causing black screen
-            val previewView = remember {
-                PreviewView(context).apply {
-                    scaleType = PreviewView.ScaleType.FILL_CENTER
-                    implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-                }
+    if (cameraPermissionState.status.isGranted) {
+        // FIXED: Shared PreviewView instance - was creating two different views causing black screen
+        val previewView = remember {
+            PreviewView(context).apply {
+                scaleType = PreviewView.ScaleType.FILL_CENTER
+                implementationMode = PreviewView.ImplementationMode.COMPATIBLE
             }
+        }
 
-            val engine = remember(lifecycleOwner, previewView) {
-                var engineRef: QrScannerEngine? = null
-                QrScannerEngine(lifecycleOwner, previewView) { rawBarcode ->
-                    // Full otpauth:// validation. Invalid codes are rejected with a reason and scanning resumes.
-                    val error = try {
-                        onScannedResult(OtpAuthParser.parse(rawBarcode))
-                    } catch (e: OtpAuthParser.ParseException) {
-                        e.message
-                    } catch (e: Exception) {
-                        "تعذّر قراءة الرمز"
-                    }
-                    if (error != null) {
-                        scanError = error
-                        engineRef?.rescan()
-                    }
-                }.also { engineRef = it }
-            }
+        val engine = remember(lifecycleOwner, previewView) {
+            var engineRef: QrScannerEngine? = null
+            QrScannerEngine(lifecycleOwner, previewView) { rawBarcode ->
+                // Full otpauth:// validation. Invalid codes are rejected with a reason and scanning resumes.
+                val error = try {
+                    onScannedResult(OtpAuthParser.parse(rawBarcode, context))
+                } catch (e: OtpAuthParser.ParseException) {
+                    e.message
+                } catch (e: Exception) {
+                    context.getString(R.string.scanner_parse_error)
+                }
+                if (error != null) {
+                    scanError = error
+                    engineRef?.rescan()
+                }
+            }.also { engineRef = it }
+        }
 
             // Robust lifecycle: start when composed, shutdown when disposed
             LaunchedEffect(previewView) {
@@ -170,11 +168,15 @@ fun QrScannerScreen(
                     }
                 }
 
-                // Unified header: title capsule (right) + circular close capsule (left)
+                // Unified header: title capsule + circular close capsule
                 FloatingHeaderCapsule(
-                    title = "مسح رمز QR",
+                    title = stringResource(R.string.scanner_header_title),
                     trailingIcon = {
-                        CapsuleCloseButton(onClick = onClose, testTag = "scanner_close_button", contentDescription = "إغلاق")
+                        CapsuleCloseButton(
+                            onClick = onClose,
+                            testTag = "scanner_close_button",
+                            contentDescription = stringResource(R.string.cd_close)
+                        )
                     },
                     modifier = Modifier.align(Alignment.TopCenter)
                 )
@@ -260,7 +262,7 @@ fun QrScannerScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "الإدخال اليدوي بدلًا من ذلك",
+                                text = stringResource(R.string.scanner_manual_entry_cta),
                                 fontFamily = ThmanyahSansFamily,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 14.sp,
@@ -270,29 +272,30 @@ fun QrScannerScreen(
                     }
                 }
             }
-        } else {
-            OnyxAtmosphericBackground(
-                modifier = modifier,
-                topGlowIntensity = 1.0f
+    } else {
+        OnyxAtmosphericBackground(
+            modifier = modifier,
+            topGlowIntensity = 1.0f
+        ) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.padding(24.dp)
                 ) {
                     Text(
-                        text = "الكاميرا مطلوبة لمسح رموز QR",
+                        text = stringResource(R.string.camera_permission_title),
                         fontFamily = ThmanyahSerifDisplayFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp,
-                        color = Label
+                        color = Label,
+                        textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "يرجى السماح بالوصول للكاميرا لمسح الرموز بأمان على جهازك",
+                        text = stringResource(R.string.camera_permission_subtitle),
                         fontFamily = ThmanyahSerifTextFamily,
                         fontSize = 14.sp,
                         color = SecondaryLabel,
@@ -304,9 +307,8 @@ fun QrScannerScreen(
                         shape = RoundedCornerShape(percent = 50),
                         colors = ButtonDefaults.buttonColors(containerColor = OnyxAccent, contentColor = OnOnyxAccent)
                     ) {
-                        Text(text = "منح الإذن", fontFamily = ThmanyahSansFamily, color = OnOnyxAccent)
+                        Text(text = stringResource(R.string.camera_permission_grant), fontFamily = ThmanyahSansFamily, color = OnOnyxAccent)
                     }
-                }
                 }
             }
         }

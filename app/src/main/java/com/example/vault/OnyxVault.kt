@@ -1,6 +1,9 @@
 package com.example.vault
 
+import android.content.Context
+import com.example.R
 import com.example.model.OnyxAccount
+import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -73,13 +76,29 @@ object OnyxVault {
         return out.toByteArray()
     }
 
-    fun import(bytes: ByteArray, password: CharArray): List<OnyxAccount> {
-        if (bytes.size < MAGIC.size + 1 + SALT_LEN + IV_LEN + 16) throw VaultException("الملف ليس خزنة Onyx صالحة")
+    fun import(bytes: ByteArray, password: CharArray, context: Context? = null): List<OnyxAccount> {
+        val isArabic = Locale.getDefault().language == "ar"
+        if (bytes.size < MAGIC.size + 1 + SALT_LEN + IV_LEN + 16) {
+            throw VaultException(
+                context?.getString(R.string.vault_error_invalid_file)
+                    ?: if (isArabic) "الملف ليس خزنة Onyx صالحة" else "File is not a valid Onyx vault"
+            )
+        }
         val d = DataInputStream(bytes.inputStream())
         val magic = ByteArray(2).also { d.readFully(it) }
-        if (!magic.contentEquals(MAGIC)) throw VaultException("الملف ليس خزنة Onyx (.ox)")
+        if (!magic.contentEquals(MAGIC)) {
+            throw VaultException(
+                context?.getString(R.string.vault_error_bad_magic)
+                    ?: if (isArabic) "الملف ليس خزنة Onyx (.ox)" else "File is not an Onyx vault (.ox)"
+            )
+        }
         val version = d.readByte()
-        if (version != VERSION) throw VaultException("إصدار خزنة غير مدعوم ($version)")
+        if (version != VERSION) {
+            throw VaultException(
+                context?.getString(R.string.vault_error_unsupported_version, version.toInt())
+                    ?: if (isArabic) "إصدار خزنة غير مدعوم ($version)" else "Unsupported vault version ($version)"
+            )
+        }
         val salt = ByteArray(SALT_LEN).also { d.readFully(it) }
         val iv = ByteArray(IV_LEN).also { d.readFully(it) }
         val encrypted = d.readBytes()
@@ -89,7 +108,10 @@ object OnyxVault {
             cipher.init(Cipher.DECRYPT_MODE, deriveKey(password, salt), GCMParameterSpec(128, iv))
             cipher.doFinal(encrypted)
         } catch (e: Exception) {
-            throw VaultException("كلمة المرور غير صحيحة أو الملف تالف")
+            throw VaultException(
+                context?.getString(R.string.vault_error_wrong_password)
+                    ?: if (isArabic) "كلمة المرور غير صحيحة أو الملف تالف" else "Incorrect password or corrupted file"
+            )
         }
 
         val json = JSONObject(String(plain, Charsets.UTF_8))

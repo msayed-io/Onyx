@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
+import com.example.R
 
 /**
  * Manages the user-granted "Onyx" folder (Storage Access Framework, persisted permission).
@@ -40,7 +41,7 @@ class VaultFolderManager(private val context: Context) {
 
     fun readBytes(uri: Uri): ByteArray =
         context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: throw OnyxVault.VaultException("تعذّر قراءة الملف")
+            ?: throw OnyxVault.VaultException(context.getString(R.string.vault_error_read_file))
 
     companion object {
         const val FOLDER_NAME = "Onyx"

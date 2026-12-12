@@ -31,10 +31,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.security.BiometricAuthenticator
 import com.example.security.findFragmentActivity
 import com.example.ui.components.OnyxAtmosphericBackground
@@ -68,7 +70,7 @@ fun LockScreen(
             errorMessage = null
             BiometricAuthenticator.authenticate(
                 activity = activity,
-                title = "Onyx",
+                title = context.getString(R.string.app_name),
                 subtitle = "",
                 onSuccess = {
                     scope.launch {
@@ -101,7 +103,7 @@ fun LockScreen(
             }
             Spacer(modifier = Modifier.height(20.dp))
             Text(
-                text = "Onyx",
+                text = stringResource(R.string.app_name),
                 fontFamily = ThmanyahSerifDisplayFamily,
                 fontWeight = FontWeight.Black,
                 fontSize = 30.sp,
@@ -136,7 +138,7 @@ fun LockScreen(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Fingerprint,
-                    contentDescription = "فتح",
+                    contentDescription = stringResource(R.string.cd_unlock),
                     tint = OnyxAccent,
                     modifier = Modifier.size(30.dp)
                 )

@@ -2,6 +2,9 @@ package com.example.crypto
 
 import android.util.Base64
 import com.example.model.OnyxAccount
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * Decoder for Google Authenticator "Export accounts" QR codes:
@@ -30,22 +33,25 @@ object MigrationPayloadDecoder {
         val batchSize: Int
     )
 
+    private fun msg(ar: String, en: String): String =
+        if (Locale.getDefault().language == "ar") ar else en
+
     fun isMigrationUri(raw: String): Boolean = raw.trim().startsWith("otpauth-migration://", ignoreCase = true)
 
     fun decode(raw: String): Result {
         val text = raw.trim()
         if (!text.startsWith(PREFIX, ignoreCase = true)) {
-            throw DecodeException("هذا ليس رمز نقل حسابات (otpauth-migration)")
+            throw DecodeException(msg("هذا ليس رمز نقل حسابات (otpauth-migration)", "Not an account transfer code (otpauth-migration)"))
         }
         val encoded = java.net.URLDecoder.decode(text.substring(PREFIX.length), "UTF-8")
         val bytes = try {
             Base64.decode(encoded, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
         } catch (e: IllegalArgumentException) {
             try { Base64.decode(encoded, Base64.DEFAULT) } catch (e2: IllegalArgumentException) {
-                throw DecodeException("بيانات الرمز تالفة (Base64 غير صالح)")
+                throw DecodeException(msg("بيانات الرمز تالفة (Base64 غير صالح)", "Corrupted code data (invalid Base64)"))
             }
         }
-        if (bytes.isEmpty()) throw DecodeException("رمز النقل فارغ")
+        if (bytes.isEmpty()) throw DecodeException(msg("رمز النقل فارغ", "Transfer code is empty"))
 
         val accounts = ArrayList<OnyxAccount>()
         var skipped = 0
@@ -64,7 +70,9 @@ object MigrationPayloadDecoder {
                 else -> reader.skip(wire)
             }
         }
-        if (accounts.isEmpty() && skipped == 0) throw DecodeException("لم يُعثر على أي حساب داخل الرمز")
+        if (accounts.isEmpty() && skipped == 0) {
+            throw DecodeException(msg("لم يُعثر على أي حساب داخل الرمز", "No accounts found inside the code"))
+        }
         return Result(accounts, skipped, batchIndex, batchSize)
     }
 
@@ -80,6 +88,8 @@ object MigrationPayloadDecoder {
             val labelIssuer = if (name.contains(":")) name.substringBefore(":").trim() else ""
             val labelName = if (name.contains(":")) name.substringAfter(":").trim() else name.trim()
             val finalIssuer = issuer.ifBlank { labelIssuer }.ifBlank { labelName }
+            val locale = Locale.getDefault()
+            val datePattern = if (locale.language == "ar") "d MMMM yyyy" else "MMM d, yyyy"
             return OnyxAccount(
                 id = id,
                 issuer = finalIssuer,
@@ -88,7 +98,7 @@ object MigrationPayloadDecoder {
                 algorithm = when (algorithm) { 2 -> "SHA-256"; 3 -> "SHA-512"; else -> "SHA-1" },
                 digits = if (digits == 2) 8 else 6,
                 period = 30,
-                addedDate = java.text.SimpleDateFormat("d MMMM yyyy", java.util.Locale("ar")).format(java.util.Date())
+                addedDate = SimpleDateFormat(datePattern, locale).format(Date())
             )
         }
     }
@@ -139,7 +149,7 @@ object MigrationPayloadDecoder {
                 val tag = readVarint()
                 val field = (tag ushr 3).toInt()
                 val wire = (tag and 0x7).toInt()
-                if (field == 0) throw DecodeException("بنية الرمز غير صالحة")
+                if (field == 0) throw DecodeException(msg("بنية الرمز غير صالحة", "Invalid code structure"))
                 block(field, wire, this)
             }
         }
@@ -148,18 +158,18 @@ object MigrationPayloadDecoder {
             var result = 0L
             var shift = 0
             while (true) {
-                if (pos >= buf.size) throw DecodeException("بيانات الرمز مقطوعة")
+                if (pos >= buf.size) throw DecodeException(msg("بيانات الرمز مقطوعة", "Truncated code data"))
                 val b = buf[pos++].toInt()
                 result = result or ((b and 0x7F).toLong() shl shift)
                 if (b and 0x80 == 0) return result
                 shift += 7
-                if (shift > 63) throw DecodeException("بنية الرمز غير صالحة")
+                if (shift > 63) throw DecodeException(msg("بنية الرمز غير صالحة", "Invalid code structure"))
             }
         }
 
         fun readBytes(): ByteArray {
             val len = readVarint().toInt()
-            if (len < 0 || pos + len > buf.size) throw DecodeException("بيانات الرمز مقطوعة")
+            if (len < 0 || pos + len > buf.size) throw DecodeException(msg("بيانات الرمز مقطوعة", "Truncated code data"))
             val out = buf.copyOfRange(pos, pos + len)
             pos += len
             return out
@@ -171,9 +181,9 @@ object MigrationPayloadDecoder {
                 WIRE_64 -> pos += 8
                 WIRE_LEN -> readBytes()
                 WIRE_32 -> pos += 4
-                else -> throw DecodeException("نوع حقل غير مدعوم في الرمز")
+                else -> throw DecodeException(msg("نوع حقل غير مدعوم في الرمز", "Unsupported field type in code"))
             }
-            if (pos > buf.size) throw DecodeException("بيانات الرمز مقطوعة")
+            if (pos > buf.size) throw DecodeException(msg("بيانات الرمز مقطوعة", "Truncated code data"))
         }
 
         companion object {

@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -34,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import com.example.R
 import com.example.ui.theme.Label
 import com.example.ui.theme.OnyxAccent
 import com.example.ui.theme.OnyxGlowDeep
@@ -127,8 +129,9 @@ fun FloatingHeaderCapsule(
 fun CapsuleCloseButton(
     onClick: () -> Unit,
     testTag: String,
-    contentDescription: String = "رجوع"
+    contentDescription: String? = null
 ) {
+    val resolvedDescription = contentDescription ?: stringResource(R.string.cd_back)
     Box(
         modifier = Modifier
             .size(48.dp)
@@ -139,7 +142,7 @@ fun CapsuleCloseButton(
     ) {
         Icon(
             imageVector = Icons.AutoMirrored.Outlined.ArrowForwardIos,
-            contentDescription = contentDescription,
+            contentDescription = resolvedDescription,
             tint = OnyxAccent,
             modifier = Modifier.size(16.dp)
         )

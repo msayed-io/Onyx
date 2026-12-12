@@ -46,6 +46,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.res.pluralStringResource
+import com.example.R
 import com.example.ui.theme.ThmanyahSansFamily
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.ceil
@@ -265,12 +267,14 @@ fun OnyxCodeTimerGlow(
     val heroPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
     val heroMatrix = remember { Matrix() }
 
+    val remainingStateText = pluralStringResource(R.plurals.seconds_remaining_a11y, remainingSeconds, remainingSeconds)
+
     Canvas(
         modifier = modifier
             .size(width = widthDp, height = heightDp)
             .semantics {
                 text = AnnotatedString(formattedCode)
-                stateDescription = "متبقٍ $remainingSeconds ثانية"
+                stateDescription = remainingStateText
             }
     ) {
         // Reading frameClockMs here only invalidates the Draw phase at 60fps (0 recompositions).

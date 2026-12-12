@@ -20,16 +20,16 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.ui.components.OnyxAtmosphericBackground
 import com.example.ui.components.OnyxHeroLogo
 import com.example.ui.components.OnyxHorizontalText
@@ -47,21 +47,20 @@ fun WelcomeScreen(
     onSkip: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        OnyxAtmosphericBackground(
-            modifier = modifier,
-            topGlowIntensity = 1.1f,
-            hasLowerAmbientGlow = true
+    OnyxAtmosphericBackground(
+        modifier = modifier,
+        topGlowIntensity = 1.1f,
+        hasLowerAmbientGlow = true
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
             Spacer(modifier = Modifier.height(24.dp))
 
             // Central Hero Content
@@ -77,25 +76,26 @@ fun WelcomeScreen(
 
                 // Title
                 OnyxHorizontalText(
-                    text = "الثقة، بالأرقام.",
+                    text = stringResource(R.string.welcome_title),
                     fontFamily = ThmanyahSerifDisplayFamily,
                     fontWeight = FontWeight.Black,
                     fontSize = 34.sp,
                     minFontSize = 22.sp,
                     color = Label,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    textAlign = TextAlign.Center
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
 
                 // Subtitle
                 Text(
-                    text = "مصادقة محلية. بلا حسابات. بلا تحليلات.",
+                    text = stringResource(R.string.welcome_subtitle),
                     fontFamily = ThmanyahSerifTextFamily,
                     fontWeight = FontWeight.Normal,
                     fontSize = 17.sp,
                     color = SecondaryLabel,
-                    lineHeight = 24.sp
+                    lineHeight = 24.sp,
+                    textAlign = TextAlign.Center
                 )
             }
 
@@ -120,7 +120,7 @@ fun WelcomeScreen(
                     elevation = ButtonDefaults.buttonElevation(0.dp)
                 ) {
                     Text(
-                        text = "متابعة",
+                        text = stringResource(R.string.action_continue),
                         fontFamily = ThmanyahSansFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 17.sp,
@@ -131,7 +131,7 @@ fun WelcomeScreen(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Text(
-                    text = "تخطي",
+                    text = stringResource(R.string.action_skip),
                     fontFamily = ThmanyahSansFamily,
                     fontWeight = FontWeight.Medium,
                     fontSize = 16.sp,
@@ -141,7 +141,6 @@ fun WelcomeScreen(
                         .clickable { onSkip() }
                         .padding(8.dp)
                 )
-            }
             }
         }
     }

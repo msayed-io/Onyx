@@ -20,17 +20,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.crypto.TotpGenerator
 import com.example.model.OnyxAccount
 import com.example.ui.components.AccountCodeCard
@@ -78,155 +77,153 @@ fun AddFirstCodeScreen(
         algorithm = previewAccount.algorithm
     )?.let { TotpGenerator.formatCodeWithDot(it) } ?: "482 · 913"
 
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        OnyxAtmosphericBackground(
-            modifier = modifier,
-            topGlowIntensity = 1.05f
+    OnyxAtmosphericBackground(
+        modifier = modifier,
+        topGlowIntensity = 1.05f
+    ) {
+        val topPadding = onyxHeaderContentTopPadding(16.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .navigationBarsPadding()
+                .padding(top = topPadding, bottom = 28.dp, start = 20.dp, end = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            val topPadding = onyxHeaderContentTopPadding(16.dp)
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .navigationBarsPadding()
-                    .padding(top = topPadding, bottom = 28.dp, start = 20.dp, end = 20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-                // Central Area
+            // Central Area
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {
+                OnyxHorizontalText(
+                    text = stringResource(R.string.add_first_title),
+                    fontFamily = ThmanyahSerifDisplayFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 28.sp,
+                    minFontSize = 20.sp,
+                    color = Label,
+                    textAlign = TextAlign.Center
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    text = stringResource(R.string.add_first_subtitle),
+                    fontFamily = ThmanyahSerifTextFamily,
+                    fontWeight = FontWeight.Normal,
+                    fontSize = 15.sp,
+                    color = SecondaryLabel,
+                    textAlign = TextAlign.Center
+                )
+
+                Spacer(modifier = Modifier.height(28.dp))
+
+                // Exact MainScreen AccountCodeCard preview
                 Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f)
+                        .onyxCardSurface(CardShape)
                 ) {
-                    OnyxHorizontalText(
-                        text = "أضف رمزك الأول",
-                        fontFamily = ThmanyahSerifDisplayFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 28.sp,
-                        minFontSize = 20.sp,
-                        color = Label,
-                        textAlign = TextAlign.Center
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = "هكذا سيظهر رمز التحقق الخاص بك في القائمة الرئيسية.",
-                        fontFamily = ThmanyahSerifTextFamily,
-                        fontWeight = FontWeight.Normal,
-                        fontSize = 15.sp,
-                        color = SecondaryLabel,
-                        textAlign = TextAlign.Center
-                    )
-
-                    Spacer(modifier = Modifier.height(28.dp))
-
-                    // Exact MainScreen AccountCodeCard preview
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .onyxCardSurface(CardShape)
-                    ) {
-                        AccountCodeCard(
-                            account = previewAccount,
-                            formattedCode = formattedCode,
-                            remainingSeconds = remainingSeconds,
-                            isCopied = false,
-                            onCopy = {},
-                            onOpenDetails = {}
-                        )
-                    }
-                }
-
-                // Bottom Actions
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Button(
-                        onClick = onAddFirst,
-                        modifier = Modifier
-                            .testTag("add_first_code_primary_button")
-                            .fillMaxWidth()
-                            .height(50.dp),
-                        shape = RoundedCornerShape(percent = 50),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = OnyxAccent,
-                            contentColor = OnOnyxAccent
-                        ),
-                        elevation = ButtonDefaults.buttonElevation(0.dp)
-                    ) {
-                        Text(
-                            text = "أضف حسابك الأول",
-                            fontFamily = ThmanyahSansFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 17.sp,
-                            color = OnOnyxAccent,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Text(
-                        text = "سأفعل ذلك لاحقًا",
-                        fontFamily = ThmanyahSansFamily,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 15.sp,
-                        color = OnyxAccent,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier
-                            .testTag("add_first_code_later_button")
-                            .clickable { onDoLater() }
-                            .padding(8.dp)
+                    AccountCodeCard(
+                        account = previewAccount,
+                        formattedCode = formattedCode,
+                        remainingSeconds = remainingSeconds,
+                        isCopied = false,
+                        onCopy = {},
+                        onOpenDetails = {}
                     )
                 }
             }
 
-            // Top Vignette Overlay
-            TopVignetteOverlay()
+            // Bottom Actions
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Button(
+                    onClick = onAddFirst,
+                    modifier = Modifier
+                        .testTag("add_first_code_primary_button")
+                        .fillMaxWidth()
+                        .height(50.dp),
+                    shape = RoundedCornerShape(percent = 50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = OnyxAccent,
+                        contentColor = OnOnyxAccent
+                    ),
+                    elevation = ButtonDefaults.buttonElevation(0.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.empty_add_first_cta),
+                        fontFamily = ThmanyahSansFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 17.sp,
+                        color = OnOnyxAccent,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
 
-            // Two floating capsules like MainScreen
-            FloatingCapsuleHeader(
-                startContent = {
-                    Row(
-                        modifier = Modifier
-                            .height(48.dp)
-                            .padding(horizontal = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OnyxEmblem(size = 20.dp, tint = Label, strokeWidth = 3.2f)
-                        Text(
-                            text = "Onyx",
-                            fontFamily = ThmanyahSerifDisplayFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
-                            color = Label
-                        )
-                    }
-                },
-                endContent = {
-                    IconButton(
-                        onClick = onSettingsClick,
-                        modifier = Modifier.testTag("add_first_code_settings")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Settings,
-                            contentDescription = "الإعدادات",
-                            tint = SecondaryLabel,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                },
-                modifier = Modifier.align(Alignment.TopCenter)
-            )
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Text(
+                    text = stringResource(R.string.add_first_later),
+                    fontFamily = ThmanyahSansFamily,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 15.sp,
+                    color = OnyxAccent,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier
+                        .testTag("add_first_code_later_button")
+                        .clickable { onDoLater() }
+                        .padding(8.dp)
+                )
+            }
         }
+
+        // Top Vignette Overlay
+        TopVignetteOverlay()
+
+        // Two floating capsules like MainScreen
+        FloatingCapsuleHeader(
+            startContent = {
+                Row(
+                    modifier = Modifier
+                        .height(48.dp)
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OnyxEmblem(size = 20.dp, tint = Label, strokeWidth = 3.2f)
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        fontFamily = ThmanyahSerifDisplayFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        color = Label
+                    )
+                }
+            },
+            endContent = {
+                IconButton(
+                    onClick = onSettingsClick,
+                    modifier = Modifier.testTag("add_first_code_settings")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Settings,
+                        contentDescription = stringResource(R.string.cd_settings),
+                        tint = SecondaryLabel,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            },
+            modifier = Modifier.align(Alignment.TopCenter)
+        )
     }
 }

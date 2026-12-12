@@ -39,7 +39,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,14 +49,14 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.example.R
 import com.example.camera.QrScannerEngine
 import com.example.ui.components.CapsuleCloseButton
 import com.example.ui.components.FloatingHeaderCapsule
@@ -99,33 +98,32 @@ fun MigrationScannerScreen(
         label = "laser_y"
     )
 
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        if (cameraPermissionState.status.isGranted) {
-            // FIXED: Shared PreviewView instance - was creating two different views causing black screen
-            val previewView = remember {
-                PreviewView(context).apply {
-                    scaleType = PreviewView.ScaleType.FILL_CENTER
-                    implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-                }
+    if (cameraPermissionState.status.isGranted) {
+        // FIXED: Shared PreviewView instance - was creating two different views causing black screen
+        val previewView = remember {
+            PreviewView(context).apply {
+                scaleType = PreviewView.ScaleType.FILL_CENTER
+                implementationMode = PreviewView.ImplementationMode.COMPATIBLE
             }
+        }
 
-            val engine = remember(lifecycleOwner, previewView) {
-                var engineRef: QrScannerEngine? = null
-                QrScannerEngine(lifecycleOwner, previewView) { rawBarcode ->
-                    // Each migration QR is a self-contained batch; decoding happens in the ViewModel (Dispatchers.Default).
-                    val error = if (MigrationPayloadDecoder.isMigrationUri(rawBarcode)) {
-                        onMigrationScanned(rawBarcode)
-                    } else {
-                        "هذا ليس رمز نقل حسابات. افتح Google Authenticator ← نقل الحسابات ← تصدير"
-                    }
-                    if (error != null) {
-                        scanError = error
-                        engineRef?.rescan()
-                    } else {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    }
-                }.also { engineRef = it }
-            }
+        val engine = remember(lifecycleOwner, previewView) {
+            var engineRef: QrScannerEngine? = null
+            QrScannerEngine(lifecycleOwner, previewView) { rawBarcode ->
+                // Each migration QR is a self-contained batch; decoding happens in the ViewModel (Dispatchers.Default).
+                val error = if (MigrationPayloadDecoder.isMigrationUri(rawBarcode)) {
+                    onMigrationScanned(rawBarcode)
+                } else {
+                    context.getString(R.string.migration_wrong_qr)
+                }
+                if (error != null) {
+                    scanError = error
+                    engineRef?.rescan()
+                } else {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                }
+            }.also { engineRef = it }
+        }
 
             // Robust lifecycle: start when composed, shutdown when disposed
             LaunchedEffect(previewView) {
@@ -171,11 +169,15 @@ fun MigrationScannerScreen(
                     }
                 }
 
-                // Unified header: title capsule (right) + circular close capsule (left)
+                // Unified header: title capsule + circular close capsule
                 FloatingHeaderCapsule(
-                    title = "استيراد من تطبيق آخر",
+                    title = stringResource(R.string.migration_header_title),
                     trailingIcon = {
-                        CapsuleCloseButton(onClick = onClose, testTag = "migration_close_button", contentDescription = "إغلاق")
+                        CapsuleCloseButton(
+                            onClick = onClose,
+                            testTag = "migration_close_button",
+                            contentDescription = stringResource(R.string.cd_close)
+                        )
                     },
                     modifier = Modifier.align(Alignment.TopCenter)
                 )
@@ -245,7 +247,7 @@ fun MigrationScannerScreen(
                         .padding(horizontal = 18.dp, vertical = 12.dp)
                 ) {
                     Text(
-                        text = "امسح رمز «تصدير الحسابات» من Google Authenticator",
+                        text = stringResource(R.string.migration_guidance),
                         fontFamily = ThmanyahSerifTextFamily,
                         fontSize = 13.sp,
                         color = Label,
@@ -253,29 +255,30 @@ fun MigrationScannerScreen(
                     )
                 }
             }
-        } else {
-            OnyxAtmosphericBackground(
-                modifier = modifier,
-                topGlowIntensity = 1.0f
+    } else {
+        OnyxAtmosphericBackground(
+            modifier = modifier,
+            topGlowIntensity = 1.0f
+        ) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.padding(24.dp)
                 ) {
                     Text(
-                        text = "الكاميرا مطلوبة لمسح رموز QR",
+                        text = stringResource(R.string.camera_permission_title),
                         fontFamily = ThmanyahSerifDisplayFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp,
-                        color = Label
+                        color = Label,
+                        textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "يرجى السماح بالوصول للكاميرا لمسح الرموز بأمان على جهازك",
+                        text = stringResource(R.string.camera_permission_subtitle),
                         fontFamily = ThmanyahSerifTextFamily,
                         fontSize = 14.sp,
                         color = SecondaryLabel,
@@ -287,9 +290,8 @@ fun MigrationScannerScreen(
                         shape = RoundedCornerShape(percent = 50),
                         colors = ButtonDefaults.buttonColors(containerColor = OnyxAccent, contentColor = OnOnyxAccent)
                     ) {
-                        Text(text = "منح الإذن", fontFamily = ThmanyahSansFamily, color = OnOnyxAccent)
+                        Text(text = stringResource(R.string.camera_permission_grant), fontFamily = ThmanyahSansFamily, color = OnOnyxAccent)
                     }
-                }
                 }
             }
         }

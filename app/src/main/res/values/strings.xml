@@ -1,3 +1,231 @@
 <resources>
     <string name="app_name">Onyx</string>
+
+    <!-- Navigation & Common Actions -->
+    <string name="nav_tab_codes">Codes</string>
+    <string name="nav_tab_settings">Settings</string>
+    <string name="cd_back">Back</string>
+    <string name="cd_close">Close</string>
+    <string name="cd_cancel">Cancel</string>
+    <string name="cd_settings">Settings</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_continue">Continue</string>
+    <string name="action_skip">Skip</string>
+    <string name="action_ok">OK</string>
+    <string name="action_delete">Delete</string>
+
+    <!-- TOTP & Common Labels -->
+    <string name="copied_toast">Copied</string>
+    <string name="invalid_code_label">Invalid code</string>
+    <plurals name="seconds_remaining_a11y">
+        <item quantity="one">%d second remaining</item>
+        <item quantity="other">%d seconds remaining</item>
+    </plurals>
+    <plurals name="seconds_value">
+        <item quantity="one">%d second</item>
+        <item quantity="other">%d seconds</item>
+    </plurals>
+
+    <!-- Main Screen -->
+    <string name="main_title">Verification Codes</string>
+    <string name="no_accounts">No accounts</string>
+    <plurals name="accounts_count">
+        <item quantity="one">1 account</item>
+        <item quantity="other">%d accounts</item>
+    </plurals>
+    <string name="main_sync_status">%1$s · Synced 2 minutes ago</string>
+    <string name="main_empty_hint">No accounts saved. Tap + to add your first account.</string>
+    <string name="cd_search_codes">Search codes</string>
+    <string name="cd_add_account">Add new account</string>
+
+    <!-- Empty State Screen -->
+    <string name="empty_title">Start with one code</string>
+    <string name="empty_subtitle">Add your first account to get started.</string>
+    <string name="empty_add_first_cta">Add Your First Account</string>
+    <string name="empty_import_vault_cta">Import Onyx Vault (.ox)</string>
+
+    <!-- Add Account Sheet -->
+    <string name="add_sheet_title">Add Account</string>
+    <string name="add_sheet_subtitle">Choose how to add your code</string>
+    <string name="add_option_scan_qr">Scan QR Code</string>
+    <string name="add_option_manual_entry">Manual Entry</string>
+    <string name="add_option_import_apps">Import from Other Apps</string>
+    <string name="add_option_import_vault">Import Onyx Vault (.ox)</string>
+
+    <!-- Code Detail Screen -->
+    <string name="detail_header_title">Code</string>
+    <string name="detail_copy_code">Copy Code</string>
+    <string name="detail_copied">Copied</string>
+    <string name="detail_edit">Edit</string>
+    <string name="detail_section_title">Details</string>
+    <string name="detail_row_type">Type</string>
+    <string name="detail_row_digits">Digits</string>
+    <string name="detail_row_period">Period</string>
+    <string name="detail_row_added">Added</string>
+    <string name="detail_delete_account">Delete Account</string>
+    <string name="detail_delete_confirm_title">Delete %1$s?</string>
+    <string name="detail_delete_confirm_message">This account will be permanently removed from Onyx. Make sure you have a backup or another way to sign in before continuing.</string>
+
+    <!-- Search Screen -->
+    <string name="search_header_title">Search</string>
+    <string name="search_placeholder">Search accounts</string>
+    <string name="cd_clear_search">Clear search</string>
+    <string name="search_results_count">Results (%d)</string>
+    <string name="search_empty_accounts">No accounts saved</string>
+    <string name="search_no_matches">No results matching \"%1$s\"</string>
+    <string name="search_offline_notice">Verification codes are generated locally on this device with no internet connection.</string>
+
+    <!-- Manual Entry / Edit Screen -->
+    <string name="manual_header_new">New Account</string>
+    <string name="manual_header_edit">Edit Account</string>
+    <string name="manual_subtitle_new">Enter your account details manually</string>
+    <string name="manual_subtitle_edit">Update your account details, then save</string>
+    <string name="manual_section_account">Account Details</string>
+    <string name="manual_label_issuer">Issuer</string>
+    <string name="manual_label_account">Account</string>
+    <string name="manual_placeholder_account">name@email.com</string>
+    <string name="manual_label_secret">Key</string>
+    <string name="manual_placeholder_secret">Base32 key</string>
+    <string name="cd_toggle_secret_visibility">Toggle visibility</string>
+    <string name="manual_section_advanced">Advanced Settings</string>
+    <string name="manual_label_type">Type</string>
+    <string name="manual_label_algorithm">Algorithm</string>
+    <string name="manual_label_digits">Digits</string>
+    <string name="manual_label_period">Period</string>
+    <string name="manual_keystore_notice">Your key is stored encrypted on this device via Android Keystore and never leaves it.</string>
+    <string name="manual_cta_add">Add Account</string>
+    <string name="manual_cta_save">Save Changes</string>
+
+    <!-- QR & Migration Scanners -->
+    <string name="scanner_header_title">Scan QR Code</string>
+    <string name="scanner_manual_entry_cta">Enter manually instead</string>
+    <string name="scanner_parse_error">Couldn\'t read the code</string>
+    <string name="camera_permission_title">Camera access is required to scan QR codes</string>
+    <string name="camera_permission_subtitle">Please allow camera access to scan codes securely on your device</string>
+    <string name="camera_permission_grant">Grant Permission</string>
+    <string name="migration_header_title">Import from Another App</string>
+    <string name="migration_wrong_qr">This isn\'t an account transfer code. Open Google Authenticator → Transfer accounts → Export.</string>
+    <string name="migration_guidance">Scan the \"Export accounts\" QR code from Google Authenticator</string>
+
+    <!-- Lock Screen & Biometrics -->
+    <string name="cd_unlock">Unlock</string>
+    <string name="biometric_unavailable">No fingerprint or screen lock is enrolled on this device. Set one up in Android Settings first.</string>
+    <string name="biometric_enable_title">Enable Biometric Lock</string>
+    <string name="biometric_disable_title">Disable Biometric Lock</string>
+    <string name="biometric_confirm_subtitle">Verify your identity to save this setting</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_header_title">Settings</string>
+    <string name="settings_profile_badge">M</string>
+    <string name="settings_profile_name">Mohamed</string>
+    <string name="settings_profile_status">Onyx for Android · Biometric protection active</string>
+    <string name="settings_section_security">Security &amp; Privacy</string>
+    <string name="settings_biometric_title">Biometric Lock</string>
+    <string name="settings_biometric_subtitle">Android fingerprint &amp; face unlock</string>
+    <string name="settings_auto_lock_title">Auto-Lock</string>
+    <string name="auto_lock_immediate">Immediately</string>
+    <string name="auto_lock_one_minute">After 1 minute</string>
+    <string name="settings_hide_codes_title">Hide Codes in List</string>
+    <string name="settings_section_backup">Sync &amp; Backup</string>
+    <string name="settings_vault_title">Encrypted Onyx Vault</string>
+    <string name="settings_vault_subtitle">Local .ox files with AES-256 encryption</string>
+    <string name="settings_backup_footer">Accounts are encrypted on-device via Android Keystore, and .ox files are encrypted with your password before saving.</string>
+    <string name="settings_section_guide">Experience &amp; Guide</string>
+    <string name="settings_welcome_row">Welcome Screen (Trust, in numbers)</string>
+    <string name="settings_totp_math_row">How TOTP Works (Math, simplified)</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_version_row">Version</string>
+    <string name="settings_licenses_row">Open-Source Licenses</string>
+    <string name="settings_footer_privacy">No accounts · No servers · Everything stays on your device</string>
+
+    <!-- Backup & Sync Screen -->
+    <string name="backup_header_title">Backup</string>
+    <string name="backup_status_format">Your codes are stored on this device · %1$s</string>
+    <string name="backup_section_folder">Backup Folder</string>
+    <string name="backup_folder_ready_title">Onyx folder is ready</string>
+    <string name="backup_folder_pick_title">Choose Onyx folder location</string>
+    <string name="backup_folder_ready_subtitle">Every .ox file is saved inside the official app folder</string>
+    <string name="backup_folder_pick_subtitle">The app requests permission once, then creates an Onyx folder</string>
+    <string name="backup_section_vault">Encrypted Vault (.ox)</string>
+    <string name="backup_export_title">Export Vault</string>
+    <string name="backup_export_subtitle">AES-256 encryption with a password you choose</string>
+    <string name="backup_import_title">Import Vault</string>
+    <string name="backup_import_subtitle">Pick a .ox file and enter its password</string>
+    <string name="backup_kdf_notice">The key is derived from your password (PBKDF2 · 200,000 iterations) and is never stored anywhere. Without it, no one — not even Onyx — can open the file.</string>
+    <string name="backup_export_sheet_title">Export Vault</string>
+    <string name="backup_export_sheet_subtitle">Choose a strong password to encrypt %1$s</string>
+    <string name="backup_export_confirm">Export</string>
+    <string name="backup_password_placeholder">Password (at least 6 characters)</string>
+    <string name="backup_password_confirm_placeholder">Confirm password</string>
+    <string name="backup_password_mismatch">Passwords do not match</string>
+    <string name="backup_import_sheet_title">Import Vault</string>
+    <string name="backup_import_sheet_subtitle">Choose a .ox file from your phone, then enter the password</string>
+    <string name="backup_import_pick_prompt">Tap to choose a file</string>
+    <string name="backup_import_password_placeholder">Vault password</string>
+    <string name="backup_import_confirm">Import</string>
+    <string name="backup_result_success_title">Success</string>
+    <string name="backup_result_error_title">Operation Failed</string>
+
+    <!-- Licenses Screen -->
+    <string name="licenses_header_title">Licenses</string>
+    <string name="licenses_subtitle">Onyx is built on the following open-source components</string>
+    <string name="license_fonts_name">Local Thmanyah Fonts (Sans, Serif Text, Serif Display)</string>
+    <string name="license_fonts_type">Bundled locally inside the app</string>
+
+    <!-- Onboarding Screens -->
+    <string name="welcome_title">Trust, in numbers.</string>
+    <string name="welcome_subtitle">Local authentication. No accounts. No analytics.</string>
+    <string name="totp_header_title">How It Works</string>
+    <string name="totp_title">Math, simplified.</string>
+    <string name="totp_subtitle">Your secret key and time generate a rotating code strictly on your device.</string>
+    <string name="totp_step_key">Key</string>
+    <string name="totp_step_30s">30 sec</string>
+    <string name="totp_step_code">Live code</string>
+    <string name="add_first_title">Add your first code</string>
+    <string name="add_first_subtitle">Here\'s how your verification code will look on the main list.</string>
+    <string name="add_first_later">I\'ll do this later</string>
+
+    <!-- ViewModel, Validation, Crypto & Vault Messages -->
+    <string name="error_cannot_copy_invalid_key">Unable to copy this account: invalid secret key</string>
+    <string name="error_account_not_found">Account not found</string>
+    <string name="error_issuer_required">Service name is required</string>
+    <string name="error_account_name_required">Account name is required</string>
+    <string name="error_secret_required">Secret key is required</string>
+    <string name="error_secret_invalid_base32">Secret key is not valid Base32 (A–Z and 2–7 only)</string>
+    <string name="error_unsupported_algorithm">Unsupported algorithm</string>
+    <string name="error_invalid_digits">Digits must be 6 or 8</string>
+    <string name="error_invalid_period">Period must be between 1 and 3600 seconds</string>
+    <string name="error_migration_decode_failed">Couldn\'t decode the transfer code</string>
+    <string name="error_migration_no_supported_accounts">This code contains no supported TOTP accounts</string>
+    <plurals name="imported_accounts_success">
+        <item quantity="one">Successfully imported %d account</item>
+        <item quantity="other">Successfully imported %d accounts</item>
+    </plurals>
+    <string name="migration_skipped_duplicates"> · %d duplicate skipped</string>
+    <string name="migration_skipped_hotp"> · %d unsupported (HOTP)</string>
+    <string name="migration_batch_info"> · Code %1$d of %2$d</string>
+    <string name="vault_export_success">Vault saved to %1$s</string>
+    <string name="vault_export_write_failed">Couldn\'t write to the Onyx folder</string>
+    <string name="vault_export_failed">Export failed</string>
+    <string name="vault_import_failed">Import failed</string>
+    <string name="vault_error_invalid_file">File is not a valid Onyx vault</string>
+    <string name="vault_error_bad_magic">File is not an Onyx vault (.ox)</string>
+    <string name="vault_error_unsupported_version">Unsupported vault version (%d)</string>
+    <string name="vault_error_wrong_password">Incorrect password or corrupted file</string>
+    <string name="vault_error_read_file">Couldn\'t read the file</string>
+
+    <!-- OtpAuthParser Messages -->
+    <string name="otp_error_migration_qr">This is a Google Authenticator transfer code, not a single account. Scan the QR code from the service itself.</string>
+    <string name="otp_error_not_otpauth">QR code is not an authenticator code (otpauth)</string>
+    <string name="otp_error_hotp_unsupported">HOTP (counter-based) codes aren\'t supported; Onyx supports TOTP only</string>
+    <string name="otp_error_unknown_type">Unknown otpauth type: %1$s</string>
+    <string name="otp_error_empty">empty</string>
+    <string name="otp_error_missing_secret">Code does not contain a secret key</string>
+    <string name="otp_error_invalid_secret">Secret key in code is not valid Base32</string>
+    <string name="otp_error_unsupported_algorithm">Unsupported algorithm: %1$s</string>
+    <string name="otp_error_invalid_digits_param">Invalid digits value: %1$s</string>
+    <string name="otp_error_unsupported_digits">Unsupported digit count: %1$d (6 or 8 supported)</string>
+    <string name="otp_error_invalid_period_param">Invalid period value: %1$s</string>
+    <string name="otp_error_invalid_period_range">Invalid time period: %1$d seconds</string>
+    <string name="otp_error_missing_label">Code does not contain a service or account name</string>
 </resources>
