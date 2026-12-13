@@ -12,6 +12,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.R
 import com.example.crypto.MigrationPayloadDecoder
+import com.example.crypto.MigrationPayloadEncoder
 import com.example.crypto.TotpGenerator
 import com.example.model.OnyxAccount
 import com.example.security.SecurityPreferences
@@ -31,6 +32,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 sealed class OnyxScreen {
     object Main : OnyxScreen()
@@ -92,12 +95,41 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
     private val _copiedCodeId = MutableStateFlow<String?>(null)
     val copiedCodeId: StateFlow<String?> = _copiedCodeId.asStateFlow()
 
+    private val storeMutex = Mutex()
+    @Volatile
+    private var hasLocalAccountMutation = false
+
+    private val _isAccountsLoading = MutableStateFlow(true)
+    val isAccountsLoading: StateFlow<Boolean> = _isAccountsLoading.asStateFlow()
+
     init {
-        _accounts.value = accountsStore.load()
+        viewModelScope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                storeMutex.withLock { accountsStore.load() }
+            }
+            if (!hasLocalAccountMutation) {
+                _accounts.value = loaded
+            } else if (loaded.isNotEmpty()) {
+                val merged = (_accounts.value + loaded).distinctBy { it.id }
+                _accounts.value = merged
+                withContext(Dispatchers.IO) {
+                    storeMutex.withLock { accountsStore.save(merged) }
+                }
+            }
+            _isAccountsLoading.value = false
+        }
         viewModelScope.launch {
             while (isActive) {
                 _currentTimeSeconds.value = System.currentTimeMillis() / 1000L
                 delay(500)
+            }
+        }
+    }
+
+    private fun persistAccountsAsync(snapshot: List<OnyxAccount>) {
+        viewModelScope.launch(Dispatchers.IO) {
+            storeMutex.withLock {
+                accountsStore.save(snapshot)
             }
         }
     }
@@ -251,8 +283,10 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
             period = period,
             addedDate = todayLabel()
         )
-        _accounts.value = listOf(newAccount) + _accounts.value
-        accountsStore.save(_accounts.value)
+        hasLocalAccountMutation = true
+        val updatedList = listOf(newAccount) + _accounts.value
+        _accounts.value = updatedList
+        persistAccountsAsync(updatedList)
         _currentScreen.value = OnyxScreen.Main
         return null
     }
@@ -278,8 +312,10 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
             digits = digits,
             period = period
         )
-        _accounts.value = _accounts.value.map { if (it.id == accountId) updated else it }
-        accountsStore.save(_accounts.value)
+        hasLocalAccountMutation = true
+        val updatedList = _accounts.value.map { if (it.id == accountId) updated else it }
+        _accounts.value = updatedList
+        persistAccountsAsync(updatedList)
         _currentScreen.value = OnyxScreen.CodeDetail(accountId)
         return null
     }
@@ -307,9 +343,11 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun deleteAccount(accountId: String) {
-        _accounts.value = _accounts.value.filterNot { it.id == accountId }
-        accountsStore.save(_accounts.value)
-        if (_accounts.value.isEmpty()) {
+        hasLocalAccountMutation = true
+        val updatedList = _accounts.value.filterNot { it.id == accountId }
+        _accounts.value = updatedList
+        persistAccountsAsync(updatedList)
+        if (updatedList.isEmpty()) {
             _currentScreen.value = OnyxScreen.EmptyState
         } else {
             _currentScreen.value = OnyxScreen.Main
@@ -317,48 +355,176 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun clearAllAccounts() {
+        hasLocalAccountMutation = true
         _accounts.value = emptyList()
-        accountsStore.save(_accounts.value)
+        _copiedCodeId.value = null
+        _revealedCodeId.value = null
+        _searchQuery.value = ""
+        viewModelScope.launch(Dispatchers.IO) {
+            storeMutex.withLock {
+                accountsStore.wipeAll()
+            }
+        }
         _currentScreen.value = OnyxScreen.EmptyState
     }
 
-    // ---- Import from other apps (Google Authenticator migration QR) -------------------------
+    // ---- Import from other apps (Google Authenticator / multi-QR migration) -----------------
+
+    data class MigrationSessionState(
+        val batchId: Int? = null,
+        val totalBatches: Int = 0,
+        val scannedIndices: Set<Int> = emptySet(),
+        val collectedAccounts: List<OnyxAccount> = emptyList(),
+        val skippedHotpCount: Int = 0
+    )
+
+    sealed class MigrationScanOutcome {
+        data class ContinueScanning(
+            val scannedCount: Int,
+            val totalBatches: Int,
+            val alreadyScannedBatch: Boolean = false
+        ) : MigrationScanOutcome()
+        object Completed : MigrationScanOutcome()
+        data class Error(val message: String) : MigrationScanOutcome()
+    }
+
+    private val _migrationSession = MutableStateFlow(MigrationSessionState())
+    val migrationSession: StateFlow<MigrationSessionState> = _migrationSession.asStateFlow()
+
+    fun resetMigrationSession() {
+        _migrationSession.value = MigrationSessionState()
+    }
 
     /**
-     * Decodes one migration QR (a self-contained batch) off the main thread, merges the accounts
-     * (deduplicated by secret, then id), persists, and returns to Main.
-     * Returns null on success or an error message for the scanner banner.
+     * Decodes a scanned `otpauth-migration://` QR code.
+     * For single-QR exports (`batchSize == 1`), imports immediately and navigates to Main.
+     * For multi-QR exports (`batchSize > 1`), accumulates batches by `batchId` and `batchIndex`
+     * until all QR codes are scanned, keeping the scanner active just like Google Authenticator.
      */
-    fun importMigrationUri(raw: String): String? {
+    fun importMigrationUri(raw: String): MigrationScanOutcome {
         val app = getApplication<Application>()
         val result = try {
             MigrationPayloadDecoder.decode(raw)
         } catch (e: MigrationPayloadDecoder.DecodeException) {
-            return e.message
+            return MigrationScanOutcome.Error(e.message ?: app.getString(R.string.error_migration_decode_failed))
         } catch (e: Exception) {
-            return app.getString(R.string.error_migration_decode_failed)
+            return MigrationScanOutcome.Error(app.getString(R.string.error_migration_decode_failed))
         }
-        if (result.accounts.isEmpty()) return app.getString(R.string.error_migration_no_supported_accounts)
+        if (result.accounts.isEmpty() && result.skipped == 0) {
+            return MigrationScanOutcome.Error(app.getString(R.string.error_migration_no_supported_accounts))
+        }
 
+        if (result.batchSize <= 1) {
+            if (result.accounts.isEmpty()) {
+                return MigrationScanOutcome.Error(app.getString(R.string.error_migration_no_supported_accounts))
+            }
+            commitMigrationAccounts(
+                incomingAccounts = result.accounts,
+                skippedHotp = result.skipped,
+                scannedBatches = 1,
+                totalBatches = 1
+            )
+            return MigrationScanOutcome.Completed
+        }
+
+        val current = _migrationSession.value
+        val isDifferentBatch = current.batchId != null &&
+            result.batchId != 0 &&
+            current.batchId != result.batchId
+        val isDifferentTotal = current.totalBatches > 0 && current.totalBatches != result.batchSize
+        val baseSession = if (isDifferentBatch || isDifferentTotal) {
+            MigrationSessionState()
+        } else {
+            current
+        }
+
+        if (result.batchIndex in baseSession.scannedIndices) {
+            return MigrationScanOutcome.ContinueScanning(
+                scannedCount = baseSession.scannedIndices.size,
+                totalBatches = result.batchSize,
+                alreadyScannedBatch = true
+            )
+        }
+
+        val updatedIndices = baseSession.scannedIndices + result.batchIndex
+        val updatedAccounts = (baseSession.collectedAccounts + result.accounts).distinctBy { it.secret }
+        val updatedSkipped = baseSession.skippedHotpCount + result.skipped
+        val resolvedBatchId = if (result.batchId != 0) result.batchId else baseSession.batchId
+
+        if (updatedIndices.size >= result.batchSize) {
+            if (updatedAccounts.isEmpty()) {
+                _migrationSession.value = MigrationSessionState()
+                return MigrationScanOutcome.Error(app.getString(R.string.error_migration_no_supported_accounts))
+            }
+            commitMigrationAccounts(
+                incomingAccounts = updatedAccounts,
+                skippedHotp = updatedSkipped,
+                scannedBatches = updatedIndices.size,
+                totalBatches = result.batchSize
+            )
+            return MigrationScanOutcome.Completed
+        }
+
+        _migrationSession.value = MigrationSessionState(
+            batchId = resolvedBatchId,
+            totalBatches = result.batchSize,
+            scannedIndices = updatedIndices,
+            collectedAccounts = updatedAccounts,
+            skippedHotpCount = updatedSkipped
+        )
+        return MigrationScanOutcome.ContinueScanning(
+            scannedCount = updatedIndices.size,
+            totalBatches = result.batchSize,
+            alreadyScannedBatch = false
+        )
+    }
+
+    fun finishPartialMigrationSession() {
+        val session = _migrationSession.value
+        if (session.collectedAccounts.isEmpty()) {
+            resetMigrationSession()
+            _currentScreen.value = OnyxScreen.Main
+            return
+        }
+        commitMigrationAccounts(
+            incomingAccounts = session.collectedAccounts,
+            skippedHotp = session.skippedHotpCount,
+            scannedBatches = session.scannedIndices.size,
+            totalBatches = session.totalBatches.coerceAtLeast(1)
+        )
+    }
+
+    private fun commitMigrationAccounts(
+        incomingAccounts: List<OnyxAccount>,
+        skippedHotp: Int,
+        scannedBatches: Int,
+        totalBatches: Int
+    ) {
+        val app = getApplication<Application>()
+        _migrationSession.value = MigrationSessionState()
         viewModelScope.launch {
             val merged = withContext(Dispatchers.Default) {
                 val existingSecrets = _accounts.value.map { it.secret }.toHashSet()
-                val fresh = result.accounts.filter { it.secret !in existingSecrets }.distinctBy { it.secret }
-                Triple(fresh, (fresh + _accounts.value).distinctBy { it.id }, result.accounts.size - fresh.size)
+                val fresh = incomingAccounts.filter { it.secret !in existingSecrets }.distinctBy { it.secret }
+                Triple(fresh, (fresh + _accounts.value).distinctBy { it.id }, incomingAccounts.size - fresh.size)
             }
             val (fresh, all, duplicates) = merged
+            hasLocalAccountMutation = true
             _accounts.value = all
-            withContext(Dispatchers.IO) { accountsStore.save(all) }
+            withContext(Dispatchers.IO) {
+                storeMutex.withLock { accountsStore.save(all) }
+            }
             val msg = buildString {
                 append(app.resources.getQuantityString(R.plurals.imported_accounts_success, fresh.size, fresh.size))
                 if (duplicates > 0) append(app.getString(R.string.migration_skipped_duplicates, duplicates))
-                if (result.skipped > 0) append(app.getString(R.string.migration_skipped_hotp, result.skipped))
-                if (result.batchSize > 1) append(app.getString(R.string.migration_batch_info, result.batchIndex + 1, result.batchSize))
+                if (skippedHotp > 0) append(app.getString(R.string.migration_skipped_hotp, skippedHotp))
+                if (totalBatches > 1 && scannedBatches < totalBatches) {
+                    append(app.getString(R.string.migration_partial_batch_info, scannedBatches, totalBatches))
+                }
             }
             showUserMessage(msg)
             _currentScreen.value = OnyxScreen.Main
         }
-        return null
     }
 
     // ---- Vault export / import (.ox) --------------------------------------------------------
@@ -400,8 +566,11 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
                     OnyxVault.import(vaultFolders.readBytes(uri), password, app)
                 }
                 val merged = (imported + _accounts.value).distinctBy { it.id }
+                hasLocalAccountMutation = true
                 _accounts.value = merged
-                accountsStore.save(merged)
+                withContext(Dispatchers.IO) {
+                    storeMutex.withLock { accountsStore.save(merged) }
+                }
                 VaultResult.Success(app.resources.getQuantityString(R.plurals.imported_accounts_success, imported.size, imported.size))
             } catch (e: Exception) {
                 VaultResult.Error(e.message ?: app.getString(R.string.vault_import_failed))
@@ -409,6 +578,64 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
                 password.fill('\u0000')
             }
         }
+    }
+
+    // ---- QR Transfer Export (otpauth-migration batches) -------------------------------------
+
+    sealed class QrExportState {
+        object Idle : QrExportState()
+        data class Ready(
+            val batches: List<MigrationPayloadEncoder.ExportBatch>,
+            val skippedCount: Int
+        ) : QrExportState()
+        data class Error(val message: String) : QrExportState()
+    }
+
+    private val _qrExportState = MutableStateFlow<QrExportState>(QrExportState.Idle)
+    val qrExportState: StateFlow<QrExportState> = _qrExportState.asStateFlow()
+
+    fun prepareQrExport() {
+        val app = getApplication<Application>()
+        val snapshot = _accounts.value
+        if (snapshot.isEmpty()) {
+            _qrExportState.value = QrExportState.Error(app.getString(R.string.qr_export_empty_error))
+            return
+        }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.Default) {
+                MigrationPayloadEncoder.encode(snapshot)
+            }
+            _qrExportState.value = if (result.batches.isEmpty()) {
+                QrExportState.Error(app.getString(R.string.qr_export_no_valid_accounts))
+            } else {
+                QrExportState.Ready(
+                    batches = result.batches,
+                    skippedCount = result.skippedCount
+                )
+            }
+        }
+    }
+
+    fun clearQrExportState() {
+        _qrExportState.value = QrExportState.Idle
+    }
+
+    fun wipeAllAccountsAfterExport() {
+        val app = getApplication<Application>()
+        hasLocalAccountMutation = true
+        _accounts.value = emptyList()
+        _copiedCodeId.value = null
+        _revealedCodeId.value = null
+        _searchQuery.value = ""
+        _qrExportState.value = QrExportState.Idle
+        clipboardClearJob?.cancel()
+        viewModelScope.launch(Dispatchers.IO) {
+            storeMutex.withLock {
+                accountsStore.wipeAll()
+            }
+        }
+        showUserMessage(app.getString(R.string.qr_export_wipe_done_toast))
+        _currentScreen.value = OnyxScreen.EmptyState
     }
 
     private companion object { const val CLIPBOARD_TTL_MS = 30_000L }

@@ -118,6 +118,7 @@ class MainActivity : FragmentActivity() {
         // screenComposeView cleanly without nesting ComposeView inside AndroidComposeView
         // (which would otherwise consume WindowInsets before reaching screen headers).
         val rootContainer = FrameLayout(this).apply {
+            setBackgroundColor(getColor(R.color.onyx_obsidian))
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -194,9 +195,12 @@ private fun OnyxOverlayHost(
             is OnyxScreen.CodeDetail,
             is OnyxScreen.Search,
             is OnyxScreen.QrScanner,
-            is OnyxScreen.MigrationScanner,
             is OnyxScreen.ManualEntry,
             is OnyxScreen.EmptyState -> {
+                viewModel.navigateTo(OnyxScreen.Main)
+            }
+            is OnyxScreen.MigrationScanner -> {
+                viewModel.resetMigrationSession()
                 viewModel.navigateTo(OnyxScreen.Main)
             }
             is OnyxScreen.Welcome,
@@ -323,6 +327,7 @@ private fun OnyxOverlayHost(
 private fun OnyxScreenHost(viewModel: OnyxViewModel) {
     val context = LocalContext.current
     val accounts by viewModel.accounts.collectAsState()
+    val isAccountsLoading by viewModel.isAccountsLoading.collectAsState()
     val currentScreen by viewModel.currentScreen.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val currentTimeSeconds by viewModel.currentTimeSeconds.collectAsState()
@@ -346,6 +351,7 @@ private fun OnyxScreenHost(viewModel: OnyxViewModel) {
                     accounts = accounts,
                     currentTimeSeconds = currentTimeSeconds,
                     copiedCodeId = copiedCodeId,
+                    isAccountsLoading = isAccountsLoading,
                     hideCodes = hideCodesWhenLocked,
                     revealedCodeId = revealedCodeId,
                     onRevealCode = { viewModel.revealCode(it.id) },
@@ -423,9 +429,15 @@ private fun OnyxScreenHost(viewModel: OnyxViewModel) {
             }
 
             is OnyxScreen.MigrationScanner -> {
+                val migrationSession by viewModel.migrationSession.collectAsState()
                 MigrationScannerScreen(
-                    onClose = { viewModel.navigateTo(OnyxScreen.Main) },
-                    onMigrationScanned = { raw -> viewModel.importMigrationUri(raw) }
+                    session = migrationSession,
+                    onClose = {
+                        viewModel.resetMigrationSession()
+                        viewModel.navigateTo(OnyxScreen.Main)
+                    },
+                    onMigrationScanned = { raw -> viewModel.importMigrationUri(raw) },
+                    onFinishPartial = { viewModel.finishPartialMigrationSession() }
                 )
             }
 
@@ -492,13 +504,18 @@ private fun OnyxScreenHost(viewModel: OnyxViewModel) {
 
             is OnyxScreen.BackupSync -> {
                 val vaultResult by viewModel.vaultResult.collectAsState()
+                val qrExportState by viewModel.qrExportState.collectAsState()
                 BackupSyncScreen(
                     accountsCount = accounts.size,
                     folderManager = viewModel.vaultFolders,
                     vaultResult = vaultResult,
+                    qrExportState = qrExportState,
                     onExport = { viewModel.exportVault(it) },
                     onImport = { uri, pwd -> viewModel.importVault(uri, pwd) },
                     onClearResult = { viewModel.clearVaultResult() },
+                    onStartQrExport = { viewModel.prepareQrExport() },
+                    onClearQrExport = { viewModel.clearQrExportState() },
+                    onWipeAllAccounts = { viewModel.wipeAllAccountsAfterExport() },
                     onSystemPickerLaunched = { viewModel.onSystemPickerLaunched() },
                     onBack = { viewModel.navigateTo(OnyxScreen.Settings) }
                 )

@@ -21,6 +21,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,6 +31,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -55,12 +60,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.zIndex
 import com.example.R
 import com.example.camera.QrScannerEngine
 import com.example.ui.components.CapsuleCloseButton
 import com.example.ui.components.FloatingHeaderCapsule
 import com.example.ui.components.OnyxAtmosphericBackground
+import com.example.ui.components.ProgressiveTopBlurOverlay
 import com.example.ui.components.onyxCardSurface
+import com.example.ui.components.progressiveTopBlurContent
 import com.example.ui.theme.Label
 import com.example.ui.theme.OnOnyxAccent
 import com.example.ui.theme.OnyxAccent
@@ -133,40 +141,60 @@ fun QrScannerScreen(
                 onDispose { engine.shutdown() }
             }
 
+            val topOffset = WindowInsets.statusBars
+                .union(WindowInsets.displayCutout)
+                .asPaddingValues()
+                .calculateTopPadding()
+                .coerceAtLeast(14.dp)
+
             Box(
                 modifier = modifier
                     .fillMaxSize()
                     .background(Color.Black)
             ) {
-                // FIXED: Use the SAME PreviewView that engine is bound to
-                AndroidView(
-                    factory = { previewView },
-                    modifier = Modifier.fillMaxSize()
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .progressiveTopBlurContent(backgroundColor = Color.Black, topOffset = topOffset)
+                ) {
+                    // FIXED: Use the SAME PreviewView that engine is bound to
+                    AndroidView(
+                        factory = { previewView },
+                        modifier = Modifier.fillMaxSize()
+                    )
 
-                scanError?.let { msg ->
-                    LaunchedEffect(msg) {
-                        kotlinx.coroutines.delay(3500)
-                        if (scanError == msg) scanError = null
-                    }
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .navigationBarsPadding()
-                            .padding(horizontal = 24.dp)
-                            .padding(bottom = 150.dp)
-                            .background(SystemRed.copy(alpha = 0.92f), RoundedCornerShape(16.dp))
-                            .padding(horizontal = 16.dp, vertical = 12.dp)
-                    ) {
-                        Text(
-                            text = msg,
-                            fontFamily = ThmanyahSansFamily,
-                            fontSize = 14.sp,
-                            color = Color.White,
-                            textAlign = TextAlign.Center
-                        )
+                    scanError?.let { msg ->
+                        LaunchedEffect(msg) {
+                            kotlinx.coroutines.delay(3500)
+                            if (scanError == msg) scanError = null
+                        }
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .navigationBarsPadding()
+                                .padding(horizontal = 24.dp)
+                                .padding(bottom = 150.dp)
+                                .background(SystemRed.copy(alpha = 0.92f), RoundedCornerShape(16.dp))
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                        ) {
+                            Text(
+                                text = msg,
+                                fontFamily = ThmanyahSansFamily,
+                                fontSize = 14.sp,
+                                color = Color.White,
+                                textAlign = TextAlign.Center
+                            )
+                        }
                     }
                 }
+
+                ProgressiveTopBlurOverlay(
+                    backgroundColor = Color.Black,
+                    topOffset = topOffset,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .zIndex(18f),
+                )
 
                 // Unified header: title capsule + circular close capsule
                 FloatingHeaderCapsule(
@@ -178,7 +206,9 @@ fun QrScannerScreen(
                             contentDescription = stringResource(R.string.cd_close)
                         )
                     },
-                    modifier = Modifier.align(Alignment.TopCenter)
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .zIndex(20f)
                 )
 
                 // Viewfinder Reticle Overlay

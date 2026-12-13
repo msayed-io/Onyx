@@ -44,6 +44,8 @@ mlkitBarcode = "17.3.0"
 biometric = "1.1.0"
 documentfile = "1.0.1"
 securityCrypto = "1.1.0-alpha06"
+haze = "1.6.10"
+zxingCore = "3.5.4"
 
 
 [libraries]
@@ -102,6 +104,8 @@ androidx-documentfile = { group = "androidx.documentfile", name = "documentfile"
 androidx-security-crypto = { group = "androidx.security", name = "security-crypto", version.ref = "securityCrypto" }
 androidx-biometric = { group = "androidx.biometric", name = "biometric", version.ref = "biometric" }
 mlkit-barcode = { group = "com.google.mlkit", name = "barcode-scanning", version.ref = "mlkitBarcode" }
+haze = { group = "dev.chrisbanes.haze", name = "haze", version.ref = "haze" }
+zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxingCore" }
 
 
 [plugins]

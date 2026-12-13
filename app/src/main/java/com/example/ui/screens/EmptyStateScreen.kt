@@ -6,12 +6,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,6 +25,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -30,14 +36,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.example.R
 import com.example.ui.components.FloatingCapsuleHeader
 import com.example.ui.components.OnyxAtmosphericBackground
-import com.example.ui.components.OnyxEmblem
 import com.example.ui.components.OnyxHeroLogo
 import com.example.ui.components.OnyxHorizontalText
-import com.example.ui.components.TopVignetteOverlay
-import com.example.ui.components.onyxHeaderContentTopPadding
+import com.example.ui.components.ProgressiveTopBlurOverlay
+import com.example.ui.components.progressiveTopBlurContent
 import com.example.ui.theme.Label
 import com.example.ui.theme.OnOnyxAccent
 import com.example.ui.theme.OnyxAccent
@@ -53,17 +59,28 @@ fun EmptyStateScreen(
     onImport: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val bgColor = MaterialTheme.colorScheme.background
+    val topOffset = WindowInsets.statusBars
+        .union(WindowInsets.displayCutout)
+        .asPaddingValues()
+        .calculateTopPadding()
+        .coerceAtLeast(14.dp)
+
     OnyxAtmosphericBackground(
         modifier = modifier,
         topGlowIntensity = 1.1f,
         hasLowerAmbientGlow = true
     ) {
-        val topPadding = onyxHeaderContentTopPadding(16.dp)
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .progressiveTopBlurContent(
+                    backgroundColor = bgColor,
+                    topOffset = topOffset,
+                    scrollProgress = { 0f },
+                )
                 .navigationBarsPadding()
-                .padding(top = topPadding, bottom = 128.dp)
+                .padding(top = topOffset + 88.dp, bottom = 128.dp)
                 .padding(horizontal = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
@@ -155,7 +172,14 @@ fun EmptyStateScreen(
             }
         }
 
-        TopVignetteOverlay()
+        ProgressiveTopBlurOverlay(
+            backgroundColor = bgColor,
+            topOffset = topOffset,
+            scrollProgress = { 0f },
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .zIndex(18f),
+        )
 
         // One brand capsule; settings and scanning are each available only in the nav capsule.
         FloatingCapsuleHeader(
@@ -163,11 +187,9 @@ fun EmptyStateScreen(
                 Row(
                     modifier = Modifier
                         .height(48.dp)
-                        .padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OnyxEmblem(size = 20.dp, tint = Label, strokeWidth = 3.2f)
                     Text(
                         text = stringResource(R.string.app_name),
                         fontFamily = ThmanyahSerifDisplayFamily,
@@ -177,7 +199,9 @@ fun EmptyStateScreen(
                     )
                 }
             },
-            modifier = Modifier.align(Alignment.TopCenter)
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .zIndex(20f)
         )
     }
 }

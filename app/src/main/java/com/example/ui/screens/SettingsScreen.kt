@@ -17,15 +17,18 @@ import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.example.BuildConfig
 import com.example.R
 import com.example.security.SecurityPreferences
@@ -33,10 +36,11 @@ import com.example.ui.components.CardShape
 import com.example.ui.components.FloatingHeaderCapsule
 import com.example.ui.components.IosSwitch
 import com.example.ui.components.OnyxAtmosphericBackground
+import com.example.ui.components.OnyxEmblem
 import com.example.ui.components.OnyxHorizontalText
-import com.example.ui.components.TopVignetteOverlay
+import com.example.ui.components.ProgressiveTopBlurOverlay
 import com.example.ui.components.onyxCardSurface
-import com.example.ui.components.onyxHeaderContentTopPadding
+import com.example.ui.components.progressiveTopBlurContent
 import com.example.ui.theme.*
 
 @Composable
@@ -62,16 +66,30 @@ fun SettingsScreen(
         }
     )
 
+    val bgColor = MaterialTheme.colorScheme.background
+    val scrollState = rememberScrollState()
+    val fadeTriggerPx = with(LocalDensity.current) { 28.dp.toPx().coerceAtLeast(1f) }
+    val scrollProgress: () -> Float = { (scrollState.value / fadeTriggerPx).coerceIn(0f, 1f) }
+    val topOffset = WindowInsets.statusBars
+        .union(WindowInsets.displayCutout)
+        .asPaddingValues()
+        .calculateTopPadding()
+        .coerceAtLeast(14.dp)
+
     OnyxAtmosphericBackground(
         modifier = modifier,
         topGlowIntensity = 1.0f
     ) {
-        val topPadding = onyxHeaderContentTopPadding(16.dp)
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(top = topPadding, bottom = 120.dp, start = 16.dp, end = 16.dp)
+                .progressiveTopBlurContent(
+                    backgroundColor = bgColor,
+                    topOffset = topOffset,
+                    scrollProgress = scrollProgress,
+                )
+                .verticalScroll(scrollState)
+                .padding(top = topOffset + 88.dp, bottom = 120.dp, start = 16.dp, end = 16.dp)
         ) {
             // Profile Banner Card
             Row(
@@ -391,6 +409,11 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                OnyxEmblem(
+                    size = 36.dp,
+                    contentDescription = stringResource(R.string.cd_brand_logo)
+                )
+                Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = stringResource(R.string.settings_footer_privacy),
                     fontFamily = ThmanyahSerifTextFamily,
@@ -409,12 +432,21 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(32.dp))
         }
 
-        TopVignetteOverlay()
+        ProgressiveTopBlurOverlay(
+            backgroundColor = bgColor,
+            topOffset = topOffset,
+            scrollProgress = scrollProgress,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .zIndex(18f),
+        )
 
         // Title lives in its own capsule on the leading edge; navigation is via the bottom bar.
         FloatingHeaderCapsule(
             title = stringResource(R.string.settings_header_title),
-            modifier = Modifier.align(Alignment.TopCenter)
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .zIndex(20f)
         )
     }
 }

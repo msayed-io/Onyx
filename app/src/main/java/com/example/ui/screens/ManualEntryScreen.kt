@@ -5,12 +5,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,6 +30,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -36,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -47,15 +54,16 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.example.R
 import com.example.model.OnyxAccount
 import com.example.ui.components.CapsuleCloseButton
 import com.example.ui.components.CardShape
 import com.example.ui.components.FloatingHeaderCapsule
 import com.example.ui.components.OnyxAtmosphericBackground
-import com.example.ui.components.TopVignetteOverlay
+import com.example.ui.components.ProgressiveTopBlurOverlay
 import com.example.ui.components.onyxCardSurface
-import com.example.ui.components.onyxHeaderContentTopPadding
+import com.example.ui.components.progressiveTopBlurContent
 import com.example.ui.theme.Label
 import com.example.ui.theme.OnOnyxAccent
 import com.example.ui.theme.OnyxAccent
@@ -87,18 +95,32 @@ fun ManualEntryScreen(
     val isEdit = existing != null
     val canSave = issuer.isNotBlank() && accountName.isNotBlank() && secretKey.isNotBlank()
 
+    val bgColor = MaterialTheme.colorScheme.background
+    val scrollState = rememberScrollState()
+    val fadeTriggerPx = with(LocalDensity.current) { 28.dp.toPx().coerceAtLeast(1f) }
+    val scrollProgress: () -> Float = { (scrollState.value / fadeTriggerPx).coerceIn(0f, 1f) }
+    val topOffset = WindowInsets.statusBars
+        .union(WindowInsets.displayCutout)
+        .asPaddingValues()
+        .calculateTopPadding()
+        .coerceAtLeast(14.dp)
+
     OnyxAtmosphericBackground(
         modifier = modifier,
         topGlowIntensity = 1.0f
     ) {
-        val topPadding = onyxHeaderContentTopPadding(16.dp)
         // Scrollable Content - padded to avoid overlapping floating capsules
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .progressiveTopBlurContent(
+                    backgroundColor = bgColor,
+                    topOffset = topOffset,
+                    scrollProgress = scrollProgress,
+                )
+                .verticalScroll(scrollState)
                 .navigationBarsPadding()
-                .padding(top = topPadding, bottom = 32.dp, start = 16.dp, end = 16.dp)
+                .padding(top = topOffset + 88.dp, bottom = 32.dp, start = 16.dp, end = 16.dp)
         ) {
             Text(
                 text = stringResource(if (isEdit) R.string.manual_subtitle_edit else R.string.manual_subtitle_new),
@@ -421,8 +443,14 @@ fun ManualEntryScreen(
             Spacer(modifier = Modifier.height(16.dp))
         }
 
-        // Top Vignette Overlay for smooth scrolling behind floating header
-        TopVignetteOverlay()
+        ProgressiveTopBlurOverlay(
+            backgroundColor = bgColor,
+            topOffset = topOffset,
+            scrollProgress = scrollProgress,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .zIndex(18f),
+        )
 
         // Floating Top Header Capsule
         FloatingHeaderCapsule(
@@ -434,7 +462,9 @@ fun ManualEntryScreen(
                     contentDescription = stringResource(R.string.cd_cancel)
                 )
             },
-            modifier = Modifier.align(Alignment.TopCenter)
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .zIndex(20f)
         )
     }
 }

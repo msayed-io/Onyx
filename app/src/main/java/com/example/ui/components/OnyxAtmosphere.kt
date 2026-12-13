@@ -102,9 +102,10 @@ fun OnyxAtmosphericBackground(
             .drawBehind {
                 val w = size.width
                 val h = size.height
+                if (w <= 0f || h <= 0f) return@drawBehind
 
                 // Compact top radial glow strictly hugging the upper area (fades out cleanly before mid-screen)
-                val glowRadius = minOf(w * 0.92f, h * 0.34f)
+                val glowRadius = minOf(w * 0.92f, h * 0.34f).coerceAtLeast(1f)
                 drawRect(
                     brush = Brush.radialGradient(
                         0.0f to OnyxGlowPeak.copy(alpha = (0.38f * topGlowIntensity).coerceIn(0f, 0.50f)),

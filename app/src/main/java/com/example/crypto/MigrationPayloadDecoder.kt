@@ -30,7 +30,8 @@ object MigrationPayloadDecoder {
         /** HOTP / unsupported entries that were skipped. */
         val skipped: Int,
         val batchIndex: Int,
-        val batchSize: Int
+        val batchSize: Int,
+        val batchId: Int = 0
     )
 
     private fun msg(ar: String, en: String): String =
@@ -57,6 +58,7 @@ object MigrationPayloadDecoder {
         var skipped = 0
         var batchIndex = 0
         var batchSize = 1
+        var batchId = 0
         val now = System.currentTimeMillis()
 
         ProtoReader(bytes).forEachField { field, wire, reader ->
@@ -67,13 +69,16 @@ object MigrationPayloadDecoder {
                 } else reader.skip(wire)
                 3 -> if (wire == ProtoReader.WIRE_VARINT) batchSize = reader.readVarint().toInt() else reader.skip(wire)
                 4 -> if (wire == ProtoReader.WIRE_VARINT) batchIndex = reader.readVarint().toInt() else reader.skip(wire)
+                5 -> if (wire == ProtoReader.WIRE_VARINT) batchId = reader.readVarint().toInt() else reader.skip(wire)
                 else -> reader.skip(wire)
             }
         }
         if (accounts.isEmpty() && skipped == 0) {
             throw DecodeException(msg("لم يُعثر على أي حساب داخل الرمز", "No accounts found inside the code"))
         }
-        return Result(accounts, skipped, batchIndex, batchSize)
+        val normalizedBatchSize = batchSize.coerceAtLeast(1)
+        val normalizedBatchIndex = batchIndex.coerceIn(0, normalizedBatchSize - 1)
+        return Result(accounts, skipped, normalizedBatchIndex, normalizedBatchSize, batchId)
     }
 
     private class OtpParams(

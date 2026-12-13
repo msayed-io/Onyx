@@ -13,6 +13,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -34,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.example.R
 import com.example.crypto.TotpGenerator
 import com.example.model.OnyxAccount
@@ -42,9 +45,9 @@ import com.example.ui.components.CardShape
 import com.example.ui.components.FloatingHeaderCapsule
 import com.example.ui.components.OnyxAtmosphericBackground
 import com.example.ui.components.OnyxCodeTimerGlow
-import com.example.ui.components.TopVignetteOverlay
+import com.example.ui.components.ProgressiveTopBlurOverlay
 import com.example.ui.components.onyxCardSurface
-import com.example.ui.components.onyxHeaderContentTopPadding
+import com.example.ui.components.progressiveTopBlurContent
 import com.example.ui.theme.*
 
 @Composable
@@ -70,19 +73,33 @@ fun CodeDetailScreen(
     var showDeleteConfirm by remember { mutableStateOf(false) }
     val remainingSeconds = TotpGenerator.getRemainingSeconds(account.period, currentTimeSeconds)
 
+    val bgColor = MaterialTheme.colorScheme.background
+    val scrollState = rememberScrollState()
+    val fadeTriggerPx = with(LocalDensity.current) { 28.dp.toPx().coerceAtLeast(1f) }
+    val scrollProgress: () -> Float = { (scrollState.value / fadeTriggerPx).coerceIn(0f, 1f) }
+    val topOffset = WindowInsets.statusBars
+        .union(WindowInsets.displayCutout)
+        .asPaddingValues()
+        .calculateTopPadding()
+        .coerceAtLeast(14.dp)
+
     OnyxAtmosphericBackground(
         modifier = modifier,
         topGlowIntensity = 1.05f
     ) {
-        val topPadding = onyxHeaderContentTopPadding(16.dp)
         var contentAreaWidthPx by remember { mutableFloatStateOf(0f) }
         // Scrollable Content
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .progressiveTopBlurContent(
+                    backgroundColor = bgColor,
+                    topOffset = topOffset,
+                    scrollProgress = scrollProgress,
+                )
+                .verticalScroll(scrollState)
                 .navigationBarsPadding()
-                .padding(top = topPadding, bottom = 32.dp, start = 24.dp, end = 24.dp),
+                .padding(top = topOffset + 88.dp, bottom = 32.dp, start = 24.dp, end = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(modifier = Modifier.height(16.dp))
@@ -331,8 +348,14 @@ fun CodeDetailScreen(
             )
         }
 
-        // Top Vignette Overlay
-        TopVignetteOverlay()
+        ProgressiveTopBlurOverlay(
+            backgroundColor = bgColor,
+            topOffset = topOffset,
+            scrollProgress = scrollProgress,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .zIndex(18f),
+        )
 
         // Floating Top Header Capsule
         FloatingHeaderCapsule(
@@ -340,7 +363,9 @@ fun CodeDetailScreen(
             trailingIcon = {
                 CapsuleCloseButton(onClick = onBack, testTag = "detail_back_button")
             },
-            modifier = Modifier.align(Alignment.TopCenter)
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .zIndex(20f)
         )
     }
 }

@@ -69,7 +69,11 @@ class AccountsStore(context: Context) {
                 put("algorithm", a.algorithm); put("digits", a.digits); put("period", a.period); put("addedDate", a.addedDate)
             })
         }
-        prefs.edit().putString(KEY, arr.toString()).apply()
+        prefs.edit().putString(KEY, arr.toString()).commit()
+    }
+
+    fun wipeAll() {
+        prefs.edit().remove(KEY).clear().commit()
     }
 
     private companion object {

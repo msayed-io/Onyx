@@ -8,6 +8,7 @@
     <string name="cd_close">Close</string>
     <string name="cd_cancel">Cancel</string>
     <string name="cd_settings">Settings</string>
+    <string name="cd_brand_logo">Onyx logo</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_continue">Continue</string>
     <string name="action_skip">Skip</string>
@@ -104,8 +105,12 @@
     <string name="camera_permission_subtitle">Please allow camera access to scan codes securely on your device</string>
     <string name="camera_permission_grant">Grant Permission</string>
     <string name="migration_header_title">Import from Another App</string>
-    <string name="migration_wrong_qr">This isn\'t an account transfer code. Open Google Authenticator → Transfer accounts → Export.</string>
-    <string name="migration_guidance">Scan the \"Export accounts\" QR code from Google Authenticator</string>
+    <string name="migration_wrong_qr">This isn\'t an account transfer code. Use Export Accounts in Google Authenticator or Onyx.</string>
+    <string name="migration_guidance">Scan the account export QR code from your other authenticator</string>
+    <string name="migration_multi_progress_title">Scanned %1$d of %2$d codes</string>
+    <string name="migration_multi_scan_next">Now point the camera at the next QR code</string>
+    <string name="migration_multi_already_scanned">This code was already scanned — switch to the next QR code</string>
+    <string name="migration_multi_finish_now">Import %1$s now</string>
 
     <!-- Lock Screen & Biometrics -->
     <string name="cd_unlock">Unlock</string>
@@ -151,7 +156,8 @@
     <string name="backup_export_subtitle">AES-256 encryption with a password you choose</string>
     <string name="backup_import_title">Import Vault</string>
     <string name="backup_import_subtitle">Pick a .ox file and enter its password</string>
-    <string name="backup_kdf_notice">The key is derived from your password (PBKDF2 · 200,000 iterations) and is never stored anywhere. Without it, no one — not even Onyx — can open the file.</string>
+    <string name="backup_security_card_title">End-to-End Device Protection</string>
+    <string name="backup_kdf_notice">Vault files (.ox) are encrypted locally with your password, and all keys and QR codes stay strictly on your device.</string>
     <string name="backup_export_sheet_title">Export Vault</string>
     <string name="backup_export_sheet_subtitle">Choose a strong password to encrypt %1$s</string>
     <string name="backup_export_confirm">Export</string>
@@ -165,6 +171,30 @@
     <string name="backup_import_confirm">Import</string>
     <string name="backup_result_success_title">Success</string>
     <string name="backup_result_error_title">Operation Failed</string>
+    <string name="backup_section_transfer">Transfer to Another App</string>
+    <string name="backup_export_qr_title">Export via QR Code</string>
+    <string name="backup_export_qr_subtitle">Instant transfer to other authenticator apps</string>
+    <string name="qr_export_empty_error">There are no saved accounts to export yet.</string>
+    <string name="qr_export_no_valid_accounts">No valid accounts could be prepared for export.</string>
+    <string name="qr_export_sheet_title">Export Accounts</string>
+    <string name="qr_export_sheet_subtitle_single">Scan this QR code from your other authenticator app</string>
+    <string name="qr_export_sheet_subtitle_multi">Scan codes in order (%1$d of %2$d)</string>
+    <string name="qr_export_batch_badge">Code %1$d of %2$d</string>
+    <string name="qr_export_previous">Previous</string>
+    <string name="qr_export_next">Next</string>
+    <string name="qr_export_done">Done</string>
+    <string name="qr_export_qr_cd">Account export QR code %1$d of %2$d</string>
+    <string name="qr_export_security_notice">For your security, scan only on a trusted device</string>
+    <string name="qr_export_skipped_invalid">%d account(s) skipped due to an invalid secret key.</string>
+    <string name="qr_export_after_title">Keep or Delete Accounts?</string>
+    <string name="qr_export_after_message">Now that your codes have been exported, would you like to keep your accounts in Onyx or permanently delete them from this device?</string>
+    <string name="qr_export_keep_button">Keep Accounts</string>
+    <string name="qr_export_delete_button">Delete All Accounts</string>
+    <string name="qr_export_wipe_confirm_title">Permanent Deletion Warning</string>
+    <string name="qr_export_wipe_confirm_message">All accounts (%1$s), secret keys, and verification codes will be completely and permanently erased from Onyx and encrypted storage.\n\nNothing can be recovered after deletion. Make sure all your codes are already working in the other app first.</string>
+    <string name="qr_export_wipe_confirm_button">Delete Everything Permanently</string>
+    <string name="qr_export_wipe_cancel_button">Cancel &amp; Keep Data</string>
+    <string name="qr_export_wipe_done_toast">All accounts were permanently deleted from Onyx</string>
 
     <!-- Licenses Screen -->
     <string name="licenses_header_title">Licenses</string>
@@ -204,6 +234,7 @@
     <string name="migration_skipped_duplicates"> · %d duplicate skipped</string>
     <string name="migration_skipped_hotp"> · %d unsupported (HOTP)</string>
     <string name="migration_batch_info"> · Code %1$d of %2$d</string>
+    <string name="migration_partial_batch_info"> · %1$d of %2$d codes</string>
     <string name="vault_export_success">Vault saved to %1$s</string>
     <string name="vault_export_write_failed">Couldn\'t write to the Onyx folder</string>
     <string name="vault_export_failed">Export failed</string>

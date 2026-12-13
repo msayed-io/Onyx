@@ -143,7 +143,7 @@ fun CapsuleCloseButton(
         Icon(
             imageVector = Icons.AutoMirrored.Outlined.ArrowForwardIos,
             contentDescription = resolvedDescription,
-            tint = OnyxAccent,
+            tint = Label,
             modifier = Modifier.size(16.dp)
         )
     }

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -16,16 +17,19 @@ import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.example.R
 import com.example.crypto.TotpGenerator
 import com.example.model.OnyxAccount
@@ -34,11 +38,10 @@ import com.example.ui.components.CardShape
 import com.example.ui.components.CopiedToast
 import com.example.ui.components.FloatingCapsuleHeader
 import com.example.ui.components.OnyxAtmosphericBackground
-import com.example.ui.components.OnyxEmblem
 import com.example.ui.components.OnyxHorizontalText
-import com.example.ui.components.TopVignetteOverlay
+import com.example.ui.components.ProgressiveTopBlurOverlay
 import com.example.ui.components.onyxCardSurface
-import com.example.ui.components.onyxHeaderContentTopPadding
+import com.example.ui.components.progressiveTopBlurContent
 import com.example.ui.theme.*
 
 @Composable
@@ -46,6 +49,7 @@ fun MainScreen(
     accounts: List<OnyxAccount>,
     currentTimeSeconds: Long,
     copiedCodeId: String?,
+    isAccountsLoading: Boolean = false,
     /** When true, codes are hidden behind dots until the card is tapped once. */
     hideCodes: Boolean = false,
     revealedCodeId: String? = null,
@@ -58,16 +62,35 @@ fun MainScreen(
 ) {
     val invalidCodeLabel = stringResource(R.string.invalid_code_label)
 
+    val bgColor = MaterialTheme.colorScheme.background
+    val listState = rememberLazyListState()
+    val fadeTriggerPx = with(LocalDensity.current) { 28.dp.toPx().coerceAtLeast(1f) }
+    val scrollProgress: () -> Float = {
+        if (listState.firstVisibleItemIndex > 0) 1f
+        else (listState.firstVisibleItemScrollOffset / fadeTriggerPx).coerceIn(0f, 1f)
+    }
+    val topOffset = WindowInsets.statusBars
+        .union(WindowInsets.displayCutout)
+        .asPaddingValues()
+        .calculateTopPadding()
+        .coerceAtLeast(14.dp)
+
     OnyxAtmosphericBackground(
         modifier = modifier,
         topGlowIntensity = 1.05f
     ) {
-        val topPadding = onyxHeaderContentTopPadding(16.dp)
         // The list scrolls beneath the floating header and the bottom controls.
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            state = listState,
+            modifier = Modifier
+                .fillMaxSize()
+                .progressiveTopBlurContent(
+                    backgroundColor = bgColor,
+                    topOffset = topOffset,
+                    scrollProgress = scrollProgress,
+                ),
             contentPadding = PaddingValues(
-                top = topPadding,
+                top = topOffset + 88.dp,
                 bottom = 208.dp,
                 start = 16.dp,
                 end = 16.dp
@@ -88,27 +111,31 @@ fun MainScreen(
             }
 
             // Subtitle Count & Sync Status
-            item {
-                val countLabel = if (accounts.isEmpty()) {
-                    stringResource(R.string.no_accounts)
-                } else {
-                    pluralStringResource(R.plurals.accounts_count, accounts.size, accounts.size)
+            if (!(isAccountsLoading && accounts.isEmpty())) {
+                item {
+                    val countLabel = if (accounts.isEmpty()) {
+                        stringResource(R.string.no_accounts)
+                    } else {
+                        pluralStringResource(R.plurals.accounts_count, accounts.size, accounts.size)
+                    }
+                    OnyxHorizontalText(
+                        text = stringResource(R.string.main_sync_status, countLabel),
+                        fontFamily = ThmanyahSerifTextFamily,
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 13.sp,
+                        minFontSize = 11.sp,
+                        color = SecondaryLabel,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 12.dp)
+                    )
                 }
-                OnyxHorizontalText(
-                    text = stringResource(R.string.main_sync_status, countLabel),
-                    fontFamily = ThmanyahSerifTextFamily,
-                    fontWeight = FontWeight.Normal,
-                    fontSize = 13.sp,
-                    minFontSize = 11.sp,
-                    color = SecondaryLabel,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 12.dp)
-                )
             }
 
             // Accounts List Container
-            if (accounts.isEmpty()) {
+            if (isAccountsLoading && accounts.isEmpty()) {
+                // Vault decryption finishes in background without flashing an empty-state placeholder
+            } else if (accounts.isEmpty()) {
                 item {
                     Box(
                         modifier = Modifier
@@ -169,8 +196,14 @@ fun MainScreen(
             }
         }
 
-        // Top Vignette Overlay for smooth scrolling behind floating header
-        TopVignetteOverlay()
+        ProgressiveTopBlurOverlay(
+            backgroundColor = bgColor,
+            topOffset = topOffset,
+            scrollProgress = scrollProgress,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .zIndex(18f),
+        )
 
         // Two distinct floating capsules: brand on leading edge, search on trailing edge.
         FloatingCapsuleHeader(
@@ -178,11 +211,9 @@ fun MainScreen(
                 Row(
                     modifier = Modifier
                         .height(48.dp)
-                        .padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OnyxEmblem(size = 20.dp, tint = Label, strokeWidth = 3.2f)
                     Text(
                         text = stringResource(R.string.app_name),
                         fontFamily = ThmanyahSerifDisplayFamily,
@@ -205,7 +236,9 @@ fun MainScreen(
                     )
                 }
             },
-            modifier = Modifier.align(Alignment.TopCenter)
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .zIndex(20f)
         )
 
         // Keep one clear add action, lifted above the navigation capsule.

@@ -7,12 +7,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -26,18 +31,21 @@ import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.example.R
 import com.example.crypto.TotpGenerator
 import com.example.model.OnyxAccount
@@ -48,9 +56,9 @@ import com.example.ui.components.FloatingHeaderCapsule
 import com.example.ui.components.OnyxAtmosphericBackground
 import com.example.ui.components.OnyxHeroLogo
 import com.example.ui.components.OnyxHorizontalText
-import com.example.ui.components.TopVignetteOverlay
+import com.example.ui.components.ProgressiveTopBlurOverlay
 import com.example.ui.components.onyxCardSurface
-import com.example.ui.components.onyxHeaderContentTopPadding
+import com.example.ui.components.progressiveTopBlurContent
 import com.example.ui.theme.Label
 import com.example.ui.theme.OnOnyxAccent
 import com.example.ui.theme.OnyxAccent
@@ -88,19 +96,32 @@ fun TotpExplanationScreen(
         algorithm = previewAccount.algorithm
     )?.let { TotpGenerator.formatCodeWithDot(it) } ?: "482 · 913"
 
+    val bgColor = MaterialTheme.colorScheme.background
+    val scrollState = rememberScrollState()
+    val fadeTriggerPx = with(LocalDensity.current) { 28.dp.toPx().coerceAtLeast(1f) }
+    val scrollProgress: () -> Float = { (scrollState.value / fadeTriggerPx).coerceIn(0f, 1f) }
+    val topOffset = WindowInsets.statusBars
+        .union(WindowInsets.displayCutout)
+        .asPaddingValues()
+        .calculateTopPadding()
+        .coerceAtLeast(14.dp)
+
     OnyxAtmosphericBackground(
         modifier = modifier,
         topGlowIntensity = 1.1f,
         hasLowerAmbientGlow = true
     ) {
-        val topPadding = onyxHeaderContentTopPadding(16.dp)
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .progressiveTopBlurContent(
+                    backgroundColor = bgColor,
+                    topOffset = topOffset,
+                    scrollProgress = scrollProgress,
+                )
+                .verticalScroll(scrollState)
                 .navigationBarsPadding()
-                .padding(top = topPadding, bottom = 28.dp, start = 24.dp, end = 24.dp),
+                .padding(top = topOffset + 88.dp, bottom = 28.dp, start = 24.dp, end = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
@@ -110,7 +131,7 @@ fun TotpExplanationScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                OnyxHeroLogo(size = 80.dp, cornerRadius = 22.dp)
+                OnyxHeroLogo(size = 80.dp)
 
                 Spacer(modifier = Modifier.height(24.dp))
 
@@ -231,14 +252,23 @@ fun TotpExplanationScreen(
             }
         }
 
-        TopVignetteOverlay()
+        ProgressiveTopBlurOverlay(
+            backgroundColor = bgColor,
+            topOffset = topOffset,
+            scrollProgress = scrollProgress,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .zIndex(18f),
+        )
 
         FloatingHeaderCapsule(
             title = stringResource(R.string.totp_header_title),
             trailingIcon = {
                 CapsuleCloseButton(onClick = onBack, testTag = "totp_math_back_button")
             },
-            modifier = Modifier.align(Alignment.TopCenter)
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .zIndex(20f)
         )
     }
 }

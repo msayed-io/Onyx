@@ -19,7 +19,9 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
@@ -27,6 +29,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -34,6 +37,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -47,6 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.example.R
 import com.example.ui.components.CapsuleCloseButton
 import com.example.ui.components.CardShape
@@ -54,9 +59,9 @@ import com.example.ui.components.ConfigureEdgeToEdgeDialogWindow
 import com.example.ui.components.FloatingHeaderCapsule
 import com.example.ui.components.OnyxAtmosphericBackground
 import com.example.ui.components.OnyxHorizontalText
-import com.example.ui.components.TopVignetteOverlay
+import com.example.ui.components.ProgressiveTopBlurOverlay
 import com.example.ui.components.onyxCardSurface
-import com.example.ui.components.onyxHeaderContentTopPadding
+import com.example.ui.components.progressiveTopBlurContent
 import com.example.ui.theme.*
 import com.example.vault.VaultFolderManager
 import com.example.viewmodel.OnyxViewModel
@@ -72,9 +77,13 @@ fun BackupSyncScreen(
     accountsCount: Int,
     folderManager: VaultFolderManager,
     vaultResult: OnyxViewModel.VaultResult?,
+    qrExportState: OnyxViewModel.QrExportState,
     onExport: (password: CharArray) -> Unit,
     onImport: (uri: Uri, password: CharArray) -> Unit,
     onClearResult: () -> Unit,
+    onStartQrExport: () -> Unit,
+    onClearQrExport: () -> Unit,
+    onWipeAllAccounts: () -> Unit,
     onSystemPickerLaunched: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
@@ -83,6 +92,8 @@ fun BackupSyncScreen(
     var pendingAction by remember { mutableStateOf<PendingAction?>(null) }
     var showExportSheet by remember { mutableStateOf(false) }
     var showImportSheet by remember { mutableStateOf(false) }
+    var showPostExportDialog by remember { mutableStateOf(false) }
+    var showRadicalDeleteDialog by remember { mutableStateOf(false) }
     var pickedImportUri by remember { mutableStateOf<Uri?>(null) }
 
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -109,17 +120,31 @@ fun BackupSyncScreen(
 
     val accountsCountText = pluralStringResource(R.plurals.accounts_count, accountsCount, accountsCount)
 
+    val bgColor = MaterialTheme.colorScheme.background
+    val scrollState = rememberScrollState()
+    val fadeTriggerPx = with(LocalDensity.current) { 28.dp.toPx().coerceAtLeast(1f) }
+    val scrollProgress: () -> Float = { (scrollState.value / fadeTriggerPx).coerceIn(0f, 1f) }
+    val topOffset = WindowInsets.statusBars
+        .union(WindowInsets.displayCutout)
+        .asPaddingValues()
+        .calculateTopPadding()
+        .coerceAtLeast(14.dp)
+
     OnyxAtmosphericBackground(
         modifier = modifier,
         topGlowIntensity = 1.0f
     ) {
-        val topPadding = onyxHeaderContentTopPadding(16.dp)
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .progressiveTopBlurContent(
+                    backgroundColor = bgColor,
+                    topOffset = topOffset,
+                    scrollProgress = scrollProgress,
+                )
+                .verticalScroll(scrollState)
                 .navigationBarsPadding()
-                .padding(top = topPadding, bottom = 32.dp, start = 16.dp, end = 16.dp)
+                .padding(top = topOffset + 88.dp, bottom = 32.dp, start = 16.dp, end = 16.dp)
         ) {
             OnyxHorizontalText(
                 text = stringResource(R.string.backup_status_format, accountsCountText),
@@ -158,6 +183,24 @@ fun BackupSyncScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
+            // ---- Transfer to another authenticator via QR ----
+            SectionHeader(stringResource(R.string.backup_section_transfer))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onyxCardSurface(CardShape)
+            ) {
+                ActionRow(
+                    icon = Icons.Outlined.QrCode2,
+                    title = stringResource(R.string.backup_export_qr_title),
+                    subtitle = stringResource(R.string.backup_export_qr_subtitle),
+                    testTag = "backup_export_qr_btn",
+                    onClick = { onStartQrExport() }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
             // ---- Vault ----
             SectionHeader(stringResource(R.string.backup_section_vault))
             Column(
@@ -184,31 +227,65 @@ fun BackupSyncScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
+            // ---- Redesigned Bottom Protection & Privacy Card ----
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .onyxCardSurface(CardShape)
-                    .padding(16.dp),
+                    .padding(16.dp)
+                    .testTag("backup_security_footer_card"),
                 verticalAlignment = Alignment.Top
             ) {
-                Icon(Icons.Outlined.Lock, null, tint = OnyxAccent, modifier = Modifier.size(18.dp))
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .background(OnyxAccent.copy(alpha = 0.14f), OnyxShapes.InnerBadge),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.VerifiedUser,
+                        contentDescription = null,
+                        tint = OnyxAccent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
                 Spacer(modifier = Modifier.width(12.dp))
-                Text(
-                    text = stringResource(R.string.backup_kdf_notice),
-                    fontFamily = ThmanyahSerifTextFamily,
-                    fontSize = 13.sp,
-                    color = SecondaryLabel,
-                    lineHeight = 19.sp
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    OnyxHorizontalText(
+                        text = stringResource(R.string.backup_security_card_title),
+                        fontFamily = ThmanyahSansFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp,
+                        color = Label,
+                        minFontSize = 12.sp
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.backup_kdf_notice),
+                        fontFamily = ThmanyahSerifTextFamily,
+                        fontSize = 13.sp,
+                        color = SecondaryLabel,
+                        lineHeight = 19.sp
+                    )
+                }
             }
         }
 
-        TopVignetteOverlay()
+        ProgressiveTopBlurOverlay(
+            backgroundColor = bgColor,
+            topOffset = topOffset,
+            scrollProgress = scrollProgress,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .zIndex(18f),
+        )
 
         FloatingHeaderCapsule(
             title = stringResource(R.string.backup_header_title),
             trailingIcon = { CapsuleCloseButton(onClick = onBack, testTag = "backup_back_button") },
-            modifier = Modifier.align(Alignment.TopCenter)
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .zIndex(20f)
         )
 
         // ---- Sheets ----
@@ -239,6 +316,48 @@ fun BackupSyncScreen(
 
         vaultResult?.let { result ->
             ResultSheet(result = result, onDismiss = onClearResult)
+        }
+
+        when (qrExportState) {
+            is OnyxViewModel.QrExportState.Ready -> {
+                QrExportBottomSheet(
+                    batches = qrExportState.batches,
+                    skippedCount = qrExportState.skippedCount,
+                    onDismiss = onClearQrExport,
+                    onDone = {
+                        onClearQrExport()
+                        showPostExportDialog = true
+                    }
+                )
+            }
+            is OnyxViewModel.QrExportState.Error -> {
+                ResultSheet(
+                    result = OnyxViewModel.VaultResult.Error(qrExportState.message),
+                    onDismiss = onClearQrExport
+                )
+            }
+            OnyxViewModel.QrExportState.Idle -> Unit
+        }
+
+        if (showPostExportDialog) {
+            PostExportActionDialog(
+                onKeepAccounts = { showPostExportDialog = false },
+                onRequestDeleteAll = {
+                    showPostExportDialog = false
+                    showRadicalDeleteDialog = true
+                }
+            )
+        }
+
+        if (showRadicalDeleteDialog) {
+            RadicalDeleteConfirmDialog(
+                accountsCount = accountsCount,
+                onConfirmWipe = {
+                    showRadicalDeleteDialog = false
+                    onWipeAllAccounts()
+                },
+                onCancel = { showRadicalDeleteDialog = false }
+            )
         }
     }
 }

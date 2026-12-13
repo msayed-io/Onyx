@@ -8,6 +8,7 @@
     <string name="cd_close">إغلاق</string>
     <string name="cd_cancel">إلغاء</string>
     <string name="cd_settings">الإعدادات</string>
+    <string name="cd_brand_logo">شعار أونيكس</string>
     <string name="action_cancel">إلغاء</string>
     <string name="action_continue">متابعة</string>
     <string name="action_skip">تخطي</string>
@@ -116,8 +117,12 @@
     <string name="camera_permission_subtitle">يرجى السماح بالوصول للكاميرا لمسح الرموز بأمان على جهازك</string>
     <string name="camera_permission_grant">منح الإذن</string>
     <string name="migration_header_title">استيراد من تطبيق آخر</string>
-    <string name="migration_wrong_qr">هذا ليس رمز نقل حسابات. افتح Google Authenticator ← نقل الحسابات ← تصدير</string>
-    <string name="migration_guidance">امسح رمز «تصدير الحسابات» من Google Authenticator</string>
+    <string name="migration_wrong_qr">هذا ليس رمز نقل حسابات. استخدم خيار تصدير الحسابات من تطبيق المصادقة الآخر.</string>
+    <string name="migration_guidance">امسح رمز QR لتصدير الحسابات من التطبيق الآخر</string>
+    <string name="migration_multi_progress_title">تم مسح %1$d من %2$d رموز</string>
+    <string name="migration_multi_scan_next">وجّه الكاميرا الآن إلى رمز QR التالي</string>
+    <string name="migration_multi_already_scanned">تم مسح هذا الرمز بالفعل — انتقل إلى الرمز التالي</string>
+    <string name="migration_multi_finish_now">استيراد %1$s الآن</string>
 
     <!-- Lock Screen & Biometrics -->
     <string name="cd_unlock">فتح</string>
@@ -163,7 +168,8 @@
     <string name="backup_export_subtitle">تشفير AES-256 بكلمة مرور تختارها</string>
     <string name="backup_import_title">استيراد خزنة</string>
     <string name="backup_import_subtitle">اختر ملف .ox وأدخل كلمة المرور</string>
-    <string name="backup_kdf_notice">المفتاح يُشتق من كلمة مرورك (PBKDF2 · 200 ألف تكرار) ولا يُحفظ في أي مكان. بدونها لا يمكن لأحد — ولا Onyx — فتح الملف.</string>
+    <string name="backup_security_card_title">حماية كاملة على جهازك</string>
+    <string name="backup_kdf_notice">تُشفَّر ملفات الخزنة (.ox) بكلمة مرورك محلياً، وتبقى رموز QR ومفاتيحك على جهازك دون أي خوادم.</string>
     <string name="backup_export_sheet_title">تصدير الخزنة</string>
     <string name="backup_export_sheet_subtitle">اختر كلمة مرور قوية لتشفير %1$s</string>
     <string name="backup_export_confirm">تصدير</string>
@@ -177,6 +183,30 @@
     <string name="backup_import_confirm">استيراد</string>
     <string name="backup_result_success_title">تم بنجاح</string>
     <string name="backup_result_error_title">لم تكتمل العملية</string>
+    <string name="backup_section_transfer">نقل إلى تطبيق آخر</string>
+    <string name="backup_export_qr_title">تصدير برمز QR</string>
+    <string name="backup_export_qr_subtitle">نقل فوري لتطبيقات المصادقة الأخرى</string>
+    <string name="qr_export_empty_error">لا توجد حسابات محفوظة لتصديرها حالياً.</string>
+    <string name="qr_export_no_valid_accounts">تعذّر تجهيز أي حساب صالح للتصدير.</string>
+    <string name="qr_export_sheet_title">تصدير الحسابات</string>
+    <string name="qr_export_sheet_subtitle_single">امسح الرمز من تطبيق المصادقة الآخر</string>
+    <string name="qr_export_sheet_subtitle_multi">امسح الرموز بالترتيب (%1$d من %2$d)</string>
+    <string name="qr_export_batch_badge">الرمز %1$d من %2$d</string>
+    <string name="qr_export_previous">السابق</string>
+    <string name="qr_export_next">التالي</string>
+    <string name="qr_export_done">تم</string>
+    <string name="qr_export_qr_cd">رمز QR لتصدير الحسابات %1$d من %2$d</string>
+    <string name="qr_export_security_notice">لأمانك، امسح الرمز على جهازك الموثوق فقط</string>
+    <string name="qr_export_skipped_invalid">تم تخطي %d حساب لعدم صلاحية المفتاح السري.</string>
+    <string name="qr_export_after_title">الاحتفاظ بالحسابات أم حذفها؟</string>
+    <string name="qr_export_after_message">بعد مسح الرموز ونقلها إلى التطبيق الآخر، هل تفضّل الاحتفاظ بحساباتك داخل Onyx أم حذفها نهائياً من هنا؟</string>
+    <string name="qr_export_keep_button">الاحتفاظ بالحسابات</string>
+    <string name="qr_export_delete_button">حذف جميع الحسابات</string>
+    <string name="qr_export_wipe_confirm_title">تحذير: حذف جذري ونهائي</string>
+    <string name="qr_export_wipe_confirm_message">سيتم مسح جميع الحسابات (%1$s) والمفاتيح السرية ورموز التحقق من Onyx ومن مخزن التشفير بشكل كامل وجذري ونهائي.\n\nلن تتمكن من استعادة أي بيانات بعد الحذف نهائياً. تأكد أولاً من ظهور جميع رموزك وعملها بنجاح في التطبيق الآخر.</string>
+    <string name="qr_export_wipe_confirm_button">تأكيد الحذف النهائي</string>
+    <string name="qr_export_wipe_cancel_button">تراجع والاحتفاظ بالبيانات</string>
+    <string name="qr_export_wipe_done_toast">تم حذف جميع الحسابات نهائياً من Onyx</string>
 
     <!-- Licenses Screen -->
     <string name="licenses_header_title">التراخيص</string>
@@ -220,6 +250,7 @@
     <string name="migration_skipped_duplicates"> · تم تخطي %d مكرر</string>
     <string name="migration_skipped_hotp"> · %d غير مدعوم (HOTP)</string>
     <string name="migration_batch_info"> · رمز %1$d من %2$d</string>
+    <string name="migration_partial_batch_info"> · %1$d من %2$d رموز</string>
     <string name="vault_export_success">تم حفظ الخزنة في %1$s</string>
     <string name="vault_export_write_failed">تعذّر الكتابة في مجلد Onyx</string>
     <string name="vault_export_failed">فشل التصدير</string>
