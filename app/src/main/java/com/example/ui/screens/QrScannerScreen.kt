@@ -1,11 +1,18 @@
 package com.example.ui.screens
 
 import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.draw.clip
+import com.example.camera.GalleryQrDecoder
 import com.example.ui.theme.SystemRed
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import com.example.crypto.OtpAuthParser
+import kotlinx.coroutines.launch
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -37,7 +44,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.FlashOff
+import androidx.compose.material.icons.outlined.FlashOn
 import androidx.compose.material.icons.outlined.Keyboard
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -85,14 +95,49 @@ import com.google.accompanist.permissions.rememberPermissionState
 fun QrScannerScreen(
     onClose: () -> Unit,
     onManualEntry: () -> Unit,
+    onSystemPickerLaunched: () -> Unit = {},
     /** Receives a fully parsed otpauth account; returns null on success or an error message. */
     onScannedResult: (parsed: OtpAuthParser.Parsed) -> String?,
     modifier: Modifier = Modifier
 ) {
     var scanError by remember { mutableStateOf<String?>(null) }
+    var hasFlash by remember { mutableStateOf(false) }
+    var isTorchOn by remember { mutableStateOf(false) }
     val cameraPermissionState = rememberPermissionState(Manifest.permission.CAMERA)
     val lifecycleOwner = LocalLifecycleOwner.current
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    val handleDecodedPayload: (String) -> Boolean = { rawBarcode ->
+        val error = try {
+            onScannedResult(OtpAuthParser.parse(rawBarcode, context))
+        } catch (e: OtpAuthParser.ParseException) {
+            e.message
+        } catch (_: Exception) {
+            context.getString(R.string.scanner_parse_error)
+        }
+        if (error != null) {
+            scanError = error
+            false
+        } else {
+            true
+        }
+    }
+
+    val galleryPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val decoded = GalleryQrDecoder.decodeFromUri(context, uri)
+                if (decoded == null) {
+                    scanError = context.getString(R.string.scanner_gallery_no_qr)
+                } else {
+                    handleDecodedPayload(decoded)
+                }
+            }
+        }
+    }
 
     val infiniteTransition = rememberInfiniteTransition(label = "scanner_laser")
     val laserOffsetRatio by infiniteTransition.animateFloat(
@@ -116,17 +161,12 @@ fun QrScannerScreen(
 
         val engine = remember(lifecycleOwner, previewView) {
             var engineRef: QrScannerEngine? = null
-            QrScannerEngine(lifecycleOwner, previewView) { rawBarcode ->
-                // Full otpauth:// validation. Invalid codes are rejected with a reason and scanning resumes.
-                val error = try {
-                    onScannedResult(OtpAuthParser.parse(rawBarcode, context))
-                } catch (e: OtpAuthParser.ParseException) {
-                    e.message
-                } catch (e: Exception) {
-                    context.getString(R.string.scanner_parse_error)
-                }
-                if (error != null) {
-                    scanError = error
+            QrScannerEngine(
+                lifecycleOwner = lifecycleOwner,
+                previewView = previewView,
+                onFlashAvailabilityChanged = { available -> hasFlash = available }
+            ) { rawBarcode ->
+                if (!handleDecodedPayload(rawBarcode)) {
                     engineRef?.rescan()
                 }
             }.also { engineRef = it }
@@ -173,7 +213,7 @@ fun QrScannerScreen(
                                 .align(Alignment.BottomCenter)
                                 .navigationBarsPadding()
                                 .padding(horizontal = 24.dp)
-                                .padding(bottom = 150.dp)
+                                .padding(bottom = 176.dp)
                                 .background(SystemRed.copy(alpha = 0.92f), RoundedCornerShape(16.dp))
                                 .padding(horizontal = 16.dp, vertical = 12.dp)
                         ) {
@@ -196,10 +236,10 @@ fun QrScannerScreen(
                         .zIndex(18f),
                 )
 
-                // Unified header: title capsule + circular close capsule
+                // Unified header: back/close capsule on leading edge + centered title capsule
                 FloatingHeaderCapsule(
                     title = stringResource(R.string.scanner_header_title),
-                    trailingIcon = {
+                    backButton = {
                         CapsuleCloseButton(
                             onClick = onClose,
                             testTag = "scanner_close_button",
@@ -266,22 +306,91 @@ fun QrScannerScreen(
 
                 }
 
-                // Bottom Action Area
+                // Bottom Action Area: Flash + Gallery QR Picker + Manual Entry
                 Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(bottom = 24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                        .padding(bottom = 24.dp, start = 20.dp, end = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .height(48.dp)
+                                .shadow(6.dp, RoundedCornerShape(percent = 50))
+                                .clip(RoundedCornerShape(percent = 50))
+                                .onyxCardSurface(RoundedCornerShape(percent = 50), elevated = true)
+                                .clickable {
+                                    onSystemPickerLaunched()
+                                    galleryPicker.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                    )
+                                }
+                                .testTag("scanner_gallery_button")
+                                .padding(horizontal = 18.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Outlined.PhotoLibrary,
+                                    contentDescription = null,
+                                    tint = OnyxAccent,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(R.string.scanner_gallery_cta),
+                                    fontFamily = ThmanyahSansFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 14.sp,
+                                    color = Label
+                                )
+                            }
+                        }
+
+                        if (hasFlash) {
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .shadow(6.dp, CircleShape)
+                                    .clip(CircleShape)
+                                    .onyxCardSurface(CircleShape, elevated = true)
+                                    .clickable {
+                                        val next = !isTorchOn
+                                        isTorchOn = next
+                                        engine.setTorchEnabled(next)
+                                    }
+                                    .testTag("scanner_torch_button"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = if (isTorchOn) Icons.Outlined.FlashOn else Icons.Outlined.FlashOff,
+                                    contentDescription = stringResource(
+                                        if (isTorchOn) R.string.scanner_flash_on else R.string.scanner_flash_off
+                                    ),
+                                    tint = if (isTorchOn) OnyxAccent else Label,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
+
                     Box(
                         modifier = Modifier
+                            .height(48.dp)
                             .shadow(6.dp, RoundedCornerShape(percent = 50))
+                            .clip(RoundedCornerShape(percent = 50))
                             .onyxCardSurface(RoundedCornerShape(percent = 50), elevated = true)
                             .clickable { onManualEntry() }
                             .testTag("scanner_manual_entry_link")
-                            .padding(horizontal = 18.dp, vertical = 12.dp)
+                            .padding(horizontal = 18.dp),
+                        contentAlignment = Alignment.Center
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
@@ -303,12 +412,34 @@ fun QrScannerScreen(
                 }
             }
     } else {
+        val topOffset = WindowInsets.statusBars
+            .union(WindowInsets.displayCutout)
+            .asPaddingValues()
+            .calculateTopPadding()
+            .coerceAtLeast(14.dp)
+
         OnyxAtmosphericBackground(
             modifier = modifier,
             topGlowIntensity = 1.0f
         ) {
+            FloatingHeaderCapsule(
+                title = stringResource(R.string.scanner_header_title),
+                backButton = {
+                    CapsuleCloseButton(
+                        onClick = onClose,
+                        testTag = "scanner_close_button",
+                        contentDescription = stringResource(R.string.cd_close)
+                    )
+                },
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .zIndex(20f)
+            )
+
             Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = topOffset + 72.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Column(
@@ -338,6 +469,44 @@ fun QrScannerScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = OnyxAccent, contentColor = OnOnyxAccent)
                     ) {
                         Text(text = stringResource(R.string.camera_permission_grant), fontFamily = ThmanyahSansFamily, color = OnOnyxAccent)
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Box(
+                        modifier = Modifier
+                            .height(48.dp)
+                            .clip(RoundedCornerShape(percent = 50))
+                            .onyxCardSurface(RoundedCornerShape(percent = 50), elevated = true)
+                            .clickable {
+                                onSystemPickerLaunched()
+                                galleryPicker.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            }
+                            .testTag("scanner_gallery_button")
+                            .padding(horizontal = 20.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.PhotoLibrary, null, tint = OnyxAccent, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.scanner_gallery_cta),
+                                fontFamily = ThmanyahSansFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 14.sp,
+                                color = Label
+                            )
+                        }
+                    }
+                    scanError?.let { msg ->
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Text(
+                            text = msg,
+                            fontFamily = ThmanyahSansFamily,
+                            fontSize = 13.sp,
+                            color = SystemRed,
+                            textAlign = TextAlign.Center
+                        )
                     }
                 }
             }

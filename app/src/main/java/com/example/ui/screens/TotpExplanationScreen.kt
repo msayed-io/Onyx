@@ -263,7 +263,7 @@ fun TotpExplanationScreen(
 
         FloatingHeaderCapsule(
             title = stringResource(R.string.totp_header_title),
-            trailingIcon = {
+            backButton = {
                 CapsuleCloseButton(onClick = onBack, testTag = "totp_math_back_button")
             },
             modifier = Modifier

@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -40,9 +41,11 @@ import com.example.ui.components.FloatingCapsuleHeader
 import com.example.ui.components.OnyxAtmosphericBackground
 import com.example.ui.components.OnyxHorizontalText
 import com.example.ui.components.ProgressiveTopBlurOverlay
+import com.example.ui.components.formatBackupTimestamp
 import com.example.ui.components.onyxCardSurface
 import com.example.ui.components.progressiveTopBlurContent
 import com.example.ui.theme.*
+import com.example.vault.BackupHealthTracker
 
 @Composable
 fun MainScreen(
@@ -53,13 +56,17 @@ fun MainScreen(
     /** When true, codes are hidden behind dots until the card is tapped once. */
     hideCodes: Boolean = false,
     revealedCodeId: String? = null,
+    backupHealth: BackupHealthTracker.Status? = null,
+    onBackupStatusClick: () -> Unit = {},
     onRevealCode: (OnyxAccount) -> Unit = {},
     onAccountClick: (OnyxAccount) -> Unit,
     onCopyCode: (OnyxAccount) -> Unit,
+    onIncrementCounter: (OnyxAccount) -> Unit = {},
     onSearchClick: () -> Unit,
     onAddClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val invalidCodeLabel = stringResource(R.string.invalid_code_label)
 
     val bgColor = MaterialTheme.colorScheme.background
@@ -110,7 +117,7 @@ fun MainScreen(
                 )
             }
 
-            // Subtitle Count & Sync Status
+            // Subtitle Count & Real Storage / Backup Status
             if (!(isAccountsLoading && accounts.isEmpty())) {
                 item {
                     val countLabel = if (accounts.isEmpty()) {
@@ -118,16 +125,39 @@ fun MainScreen(
                     } else {
                         pluralStringResource(R.plurals.accounts_count, accounts.size, accounts.size)
                     }
+                    val statusText = when {
+                        accounts.isEmpty() || backupHealth == null -> stringResource(R.string.main_sync_status, countLabel)
+                        backupHealth.level == BackupHealthTracker.HealthLevel.HEALTHY && backupHealth.lastBackupTimestampMs > 0L -> {
+                            stringResource(
+                                R.string.main_status_backed_up,
+                                countLabel,
+                                formatBackupTimestamp(context, backupHealth.lastBackupTimestampMs)
+                            )
+                        }
+                        backupHealth.level == BackupHealthTracker.HealthLevel.NEEDS_UPDATE -> {
+                            stringResource(R.string.main_status_needs_backup, countLabel)
+                        }
+                        else -> stringResource(R.string.main_sync_status, countLabel)
+                    }
+                    val statusColor = if (backupHealth?.level == BackupHealthTracker.HealthLevel.NEEDS_UPDATE && accounts.isNotEmpty()) {
+                        SystemOrange
+                    } else {
+                        SecondaryLabel
+                    }
                     OnyxHorizontalText(
-                        text = stringResource(R.string.main_sync_status, countLabel),
+                        text = statusText,
                         fontFamily = ThmanyahSerifTextFamily,
                         fontWeight = FontWeight.Normal,
                         fontSize = 13.sp,
                         minFontSize = 11.sp,
-                        color = SecondaryLabel,
+                        color = statusColor,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .then(
+                                if (accounts.isNotEmpty()) Modifier.clickable { onBackupStatusClick() } else Modifier
+                            )
                             .padding(bottom = 12.dp)
+                            .testTag("main_storage_status_text")
                     )
                 }
             }
@@ -159,19 +189,20 @@ fun MainScreen(
                             .onyxCardSurface(CardShape)
                     ) {
                         accounts.forEachIndexed { index, account ->
-                            val code = TotpGenerator.generateTotpOrNull(
-                                secretBase32 = account.secret,
-                                timeSeconds = currentTimeSeconds,
-                                period = account.period,
-                                digits = account.digits,
-                                algorithm = account.algorithm
+                            val code = TotpGenerator.generateCodeForAccountOrNull(
+                                account = account,
+                                timeSeconds = currentTimeSeconds
                             )
                             val formattedCode = code?.let { TotpGenerator.formatCodeWithDot(it) } ?: invalidCodeLabel
-                            val remainingSeconds = TotpGenerator.getRemainingSeconds(account.period, currentTimeSeconds)
+                            val remainingSeconds = TotpGenerator.getRemainingSeconds(account.effectivePeriod, currentTimeSeconds)
                             val isCopied = copiedCodeId == account.id
                             val masked = hideCodes && revealedCodeId != account.id && code != null
                             val shownCode = if (masked) {
-                                if (account.digits == 8) "•••• · ••••" else "••• · •••"
+                                when {
+                                    account.isSteam -> "•••••"
+                                    account.digits == 8 -> "•••• · ••••"
+                                    else -> "••• · •••"
+                                }
                             } else formattedCode
 
                             AccountCodeCard(
@@ -180,7 +211,8 @@ fun MainScreen(
                                 remainingSeconds = remainingSeconds,
                                 isCopied = isCopied,
                                 onCopy = { if (masked) onRevealCode(account) else onCopyCode(account) },
-                                onOpenDetails = { onAccountClick(account) }
+                                onOpenDetails = { onAccountClick(account) },
+                                onIncrementCounter = if (account.isHotp) ({ onIncrementCounter(account) }) else null
                             )
 
                             if (index < accounts.size - 1) {

@@ -47,8 +47,10 @@ class OtpAuthParserTest {
   }
 
   @Test
-  fun `rejects hotp migration and malformed codes`() {
-    assertThrows(OtpAuthParser.ParseException::class.java) { OtpAuthParser.parse("otpauth://hotp/x?secret=JBSWY3DPEHPK3PXP&counter=1") }
+  fun `parses hotp and rejects migration and malformed codes`() {
+    val hotp = OtpAuthParser.parse("otpauth://hotp/x?secret=JBSWY3DPEHPK3PXP&counter=1")
+    assertEquals(OnyxAccount.TYPE_HOTP, hotp.type)
+    assertEquals(1L, hotp.counter)
     assertThrows(OtpAuthParser.ParseException::class.java) { OtpAuthParser.parse("otpauth-migration://offline?data=abc") }
     assertThrows(OtpAuthParser.ParseException::class.java) { OtpAuthParser.parse("https://example.com") }
     assertThrows(OtpAuthParser.ParseException::class.java) { OtpAuthParser.parse("otpauth://totp/x?secret=NOT!B32") }
@@ -75,11 +77,11 @@ class OtpAuthParserTest {
     }
 
   @Test
-  fun `decodes google authenticator migration payload`() {
+  fun `decodes google authenticator migration payload including hotp`() {
     val uri = "otpauth-migration://offline?data=CjUKCkhlbGxvId6tvu8SGEV4YW1wbGU6YWxpY2VAZ29vZ2xlLmNvbRoHRXhhbXBsZSABKAEwAgodCgoxMjM0NTY3ODkwEgNib2IaBEJhbmsgAigCMAIKDgoCeHgSBGhvdHAwATgFEAEYASAAKHs%3D"
     val result = MigrationPayloadDecoder.decode(uri)
-    assertEquals(2, result.accounts.size)
-    assertEquals(1, result.skipped) // HOTP entry
+    assertEquals(3, result.accounts.size)
+    assertEquals(0, result.skipped)
     val a = result.accounts[0]
     assertEquals("Example", a.issuer)
     assertEquals("alice@google.com", a.accountName)
@@ -89,6 +91,10 @@ class OtpAuthParserTest {
     assertEquals("Bank", b.issuer); assertEquals("bob", b.accountName)
     assertEquals("GEZDGNBVGY3TQOJQ", b.secret)
     assertEquals("SHA-256", b.algorithm); assertEquals(8, b.digits)
+    val c = result.accounts[2]
+    assertEquals(OnyxAccount.TYPE_HOTP, c.type)
+    assertEquals(5L, c.counter)
+    assertEquals(123, result.batchId)
     assertThrows(MigrationPayloadDecoder.DecodeException::class.java) { MigrationPayloadDecoder.decode("otpauth-migration://offline?data=!!") }
   }
 }

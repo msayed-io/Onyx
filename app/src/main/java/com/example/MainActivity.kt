@@ -1,5 +1,6 @@
 package com.example
 
+import android.content.Context
 import android.graphics.Color as AndroidColor
 import android.os.Build
 import android.os.Bundle
@@ -10,7 +11,9 @@ import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -49,10 +52,12 @@ import com.example.ui.screens.LockScreen
 import com.example.ui.screens.MainScreen
 import com.example.ui.screens.ManualEntryScreen
 import com.example.ui.screens.MigrationScannerScreen
+import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.QrScannerScreen
 import com.example.ui.screens.SearchScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.TotpExplanationScreen
+import com.example.ui.screens.TrashScreen
 import com.example.ui.screens.WelcomeScreen
 import com.example.ui.theme.MyApplicationTheme
 import com.example.viewmodel.OnyxScreen
@@ -79,6 +84,10 @@ class MainActivity : FragmentActivity() {
      * top obsidian-copper atmospheric gradient, with zero contrast scrim rectangle.
      */
     private fun configureSystemBarsEdgeToEdge() {
+        syncScreenCapturePolicy(
+            screen = viewModel.currentScreen.value,
+            isAddSheetVisible = viewModel.isAddSheetVisible.value
+        )
         WindowCompat.setDecorFitsSystemWindows(window, false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isStatusBarContrastEnforced = false
@@ -88,6 +97,21 @@ class MainActivity : FragmentActivity() {
             show(WindowInsetsCompat.Type.statusBars())
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
+        }
+    }
+
+    internal fun syncScreenCapturePolicy(screen: OnyxScreen, isAddSheetVisible: Boolean) {
+        val allowScreenshots = isScreenshotAllowedForScreen(screen, isAddSheetVisible)
+        if (allowScreenshots) {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                setRecentsScreenshotEnabled(true)
+            }
+        } else {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                setRecentsScreenshotEnabled(false)
+            }
         }
     }
 
@@ -107,11 +131,6 @@ class MainActivity : FragmentActivity() {
             navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
         )
         super.onCreate(savedInstanceState)
-        // Security: block screenshots / screen recording / recent-apps thumbnails of OTP codes
-        // in release builds. Disabled in debug builds so emulator streaming / debugging works.
-        if (!BuildConfig.DEBUG) {
-            window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
-        }
         configureSystemBarsEdgeToEdge()
 
         // Sibling ComposeViews in a FrameLayout so the bottom refraction bar captures
@@ -182,6 +201,12 @@ private fun OnyxOverlayHost(
     val isAddSheetVisible by viewModel.isAddSheetVisible.collectAsState()
     val userMessage by viewModel.userMessage.collectAsState()
 
+    // Keep Activity screenshot/recording protection dynamically synchronized with current route.
+    LaunchedEffect(currentScreen, isAddSheetVisible) {
+        (context.findFragmentActivity() as? MainActivity)
+            ?.syncScreenCapturePolicy(currentScreen, isAddSheetVisible)
+    }
+
     // One-shot messages (e.g. invalid QR / invalid secret) via a plain system toast.
     LaunchedEffect(userMessage) {
         userMessage?.let {
@@ -215,13 +240,24 @@ private fun OnyxOverlayHost(
                 viewModel.navigateTo(OnyxScreen.Main)
             }
             is OnyxScreen.BackupSync,
+            is OnyxScreen.Trash,
+            is OnyxScreen.Profile,
             is OnyxScreen.Licenses -> {
                 viewModel.navigateTo(OnyxScreen.Settings)
+            }
+            is OnyxScreen.TrashDetail -> {
+                viewModel.navigateTo(OnyxScreen.Trash)
             }
             is OnyxScreen.Lock -> {
                 context.findFragmentActivity()?.moveTaskToBack(true)
             }
             else -> {}
+        }
+    }
+
+    val competitorImportPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            viewModel.importCompetitorBackup(uri, navigateToMainOnSuccess = true)
         }
     }
 
@@ -317,7 +353,11 @@ private fun OnyxOverlayHost(
                 onScanQr = { viewModel.navigateTo(OnyxScreen.QrScanner) },
                 onManualEntry = { viewModel.navigateTo(OnyxScreen.ManualEntry) },
                 onImportOther = { viewModel.navigateTo(OnyxScreen.BackupSync) },
-                onImportFromApps = { viewModel.navigateTo(OnyxScreen.MigrationScanner) }
+                onImportFromApps = { viewModel.navigateTo(OnyxScreen.MigrationScanner) },
+                onImportBackupFile = {
+                    viewModel.onSystemPickerLaunched()
+                    competitorImportPicker.launch(arrayOf("*/*"))
+                }
             )
         }
     }
@@ -337,6 +377,11 @@ private fun OnyxScreenHost(viewModel: OnyxViewModel) {
     val autoLockOption by viewModel.autoLockOption.collectAsState()
     val hideCodesWhenLocked by viewModel.hideCodesWhenLocked.collectAsState()
     val revealedCodeId by viewModel.revealedCodeId.collectAsState()
+    val profileName by viewModel.profileName.collectAsState()
+    val profileAvatarPath by viewModel.profileAvatarPath.collectAsState()
+    val profileAvatarVersion by viewModel.profileAvatarVersion.collectAsState()
+    val backupHealth by viewModel.backupHealth.collectAsState()
+    val trashedAccounts by viewModel.trashedAccounts.collectAsState()
 
     Box(modifier = Modifier.fillMaxSize()) {
         when (val screen = currentScreen) {
@@ -354,12 +399,17 @@ private fun OnyxScreenHost(viewModel: OnyxViewModel) {
                     isAccountsLoading = isAccountsLoading,
                     hideCodes = hideCodesWhenLocked,
                     revealedCodeId = revealedCodeId,
+                    backupHealth = backupHealth,
+                    onBackupStatusClick = { viewModel.navigateTo(OnyxScreen.BackupSync) },
                     onRevealCode = { viewModel.revealCode(it.id) },
                     onAccountClick = { account ->
                         viewModel.navigateTo(OnyxScreen.CodeDetail(account.id))
                     },
                     onCopyCode = { account ->
                         viewModel.copyCode(context, account)
+                    },
+                    onIncrementCounter = { account ->
+                        viewModel.incrementHotpCounter(account.id)
                     },
                     onSearchClick = { viewModel.navigateTo(OnyxScreen.Search) },
                     onAddClick = { viewModel.showAddSheet() }
@@ -375,8 +425,32 @@ private fun OnyxScreenHost(viewModel: OnyxViewModel) {
                         isCopied = copiedCodeId == account.id,
                         onBack = { viewModel.navigateTo(OnyxScreen.Main) },
                         onCopy = { viewModel.copyCode(context, account) },
-                        onEdit = { viewModel.navigateTo(OnyxScreen.EditAccount(account.id)) },
-                        onDelete = { viewModel.deleteAccount(account.id) }
+                        onEdit = {
+                            authenticateMandatory(
+                                context = context,
+                                titleRes = R.string.detail_biometric_edit_title,
+                                subtitle = context.getString(R.string.detail_biometric_edit_subtitle),
+                                onVerified = { viewModel.navigateTo(OnyxScreen.EditAccount(account.id)) }
+                            )
+                        },
+                        onDelete = {
+                            authenticateMandatory(
+                                context = context,
+                                titleRes = R.string.detail_biometric_delete_title,
+                                subtitle = context.getString(R.string.detail_biometric_delete_subtitle, account.issuer),
+                                onVerified = { viewModel.deleteAccount(account.id) }
+                            )
+                        },
+                        onRequestRevealSecret = { onUnlocked ->
+                            authenticateMandatory(
+                                context = context,
+                                titleRes = R.string.detail_biometric_reveal_title,
+                                subtitle = context.getString(R.string.detail_biometric_reveal_subtitle),
+                                onVerified = onUnlocked
+                            )
+                        },
+                        onCopySecret = { secret -> viewModel.copySecret(context, secret) },
+                        onIncrementHotp = { viewModel.incrementHotpCounter(account.id) }
                     )
                 } else {
                     viewModel.navigateTo(OnyxScreen.Main)
@@ -397,6 +471,9 @@ private fun OnyxScreenHost(viewModel: OnyxViewModel) {
                     onCopyCode = { account ->
                         viewModel.copyCode(context, account)
                     },
+                    onIncrementCounter = { account ->
+                        viewModel.incrementHotpCounter(account.id)
+                    },
                     onCancel = {
                         viewModel.clearSearchQuery()
                         viewModel.navigateTo(OnyxScreen.Main)
@@ -415,6 +492,7 @@ private fun OnyxScreenHost(viewModel: OnyxViewModel) {
                 QrScannerScreen(
                     onClose = { viewModel.navigateTo(OnyxScreen.Main) },
                     onManualEntry = { viewModel.navigateTo(OnyxScreen.ManualEntry) },
+                    onSystemPickerLaunched = { viewModel.onSystemPickerLaunched() },
                     onScannedResult = { parsed ->
                         viewModel.addAccount(
                             issuer = parsed.issuer,
@@ -422,7 +500,9 @@ private fun OnyxScreenHost(viewModel: OnyxViewModel) {
                             secret = parsed.secret,
                             algorithm = parsed.algorithm,
                             digits = parsed.digits,
-                            period = parsed.period
+                            period = parsed.period,
+                            type = parsed.type,
+                            counter = parsed.counter
                         )
                     }
                 )
@@ -437,15 +517,16 @@ private fun OnyxScreenHost(viewModel: OnyxViewModel) {
                         viewModel.navigateTo(OnyxScreen.Main)
                     },
                     onMigrationScanned = { raw -> viewModel.importMigrationUri(raw) },
-                    onFinishPartial = { viewModel.finishPartialMigrationSession() }
+                    onFinishPartial = { viewModel.finishPartialMigrationSession() },
+                    onSystemPickerLaunched = { viewModel.onSystemPickerLaunched() }
                 )
             }
 
             is OnyxScreen.ManualEntry -> {
                 ManualEntryScreen(
                     onCancel = { viewModel.navigateTo(OnyxScreen.Main) },
-                    onSave = { issuer, account, secret, alg, dig, per ->
-                        viewModel.addAccount(issuer, account, secret, alg, dig, per)
+                    onSave = { issuer, account, secret, alg, dig, per, type, counter ->
+                        viewModel.addAccount(issuer, account, secret, alg, dig, per, type, counter)
                     }
                 )
             }
@@ -456,8 +537,8 @@ private fun OnyxScreenHost(viewModel: OnyxViewModel) {
                     ManualEntryScreen(
                         existing = account,
                         onCancel = { viewModel.navigateTo(OnyxScreen.CodeDetail(account.id)) },
-                        onSave = { issuer, acc, secret, alg, dig, per ->
-                            viewModel.updateAccount(account.id, issuer, acc, secret, alg, dig, per)
+                        onSave = { issuer, acc, secret, alg, dig, per, type, counter ->
+                            viewModel.updateAccount(account.id, issuer, acc, secret, alg, dig, per, type, counter)
                         }
                     )
                 } else {
@@ -469,11 +550,32 @@ private fun OnyxScreenHost(viewModel: OnyxViewModel) {
                 LicensesScreen(onBack = { viewModel.navigateTo(OnyxScreen.Settings) })
             }
 
+            is OnyxScreen.Profile -> {
+                ProfileScreen(
+                    profileName = profileName,
+                    profileAvatarPath = profileAvatarPath,
+                    profileAvatarVersion = profileAvatarVersion,
+                    biometricEnabled = biometricEnabled,
+                    backupHealth = backupHealth,
+                    onSaveName = { viewModel.updateProfileName(it) },
+                    onPickAvatar = { viewModel.updateProfileAvatar(it) },
+                    onRemoveAvatar = { viewModel.removeProfileAvatar() },
+                    onOpenBackupSync = { viewModel.navigateTo(OnyxScreen.BackupSync) },
+                    onSystemPickerLaunched = { viewModel.onSystemPickerLaunched() },
+                    onBack = { viewModel.navigateTo(OnyxScreen.Settings) }
+                )
+            }
+
             is OnyxScreen.Settings -> {
                 SettingsScreen(
                     biometricEnabled = biometricEnabled,
                     autoLockOption = autoLockOption,
                     hideCodesWhenLocked = hideCodesWhenLocked,
+                    profileName = profileName,
+                    profileAvatarPath = profileAvatarPath,
+                    profileAvatarVersion = profileAvatarVersion,
+                    unbackedChangesCount = backupHealth.unbackedCount,
+                    trashedCount = trashedAccounts.size,
                     onToggleBiometric = { wanted ->
                         val activity = context.findFragmentActivity()
                         when {
@@ -495,11 +597,59 @@ private fun OnyxScreenHost(viewModel: OnyxViewModel) {
                     },
                     onAutoLockChange = { viewModel.setAutoLockOption(it) },
                     onToggleHideCodes = { viewModel.toggleHideCodes(it) },
+                    onOpenProfile = { viewModel.navigateTo(OnyxScreen.Profile) },
                     onNavigateToBackupSync = { viewModel.navigateTo(OnyxScreen.BackupSync) },
+                    onOpenTrash = {
+                        authenticateMandatory(
+                            context = context,
+                            titleRes = R.string.trash_biometric_title,
+                            subtitle = context.getString(R.string.trash_biometric_subtitle),
+                            onVerified = { viewModel.navigateTo(OnyxScreen.Trash) }
+                        )
+                    },
                     onOpenWelcome = { viewModel.navigateTo(OnyxScreen.Welcome) },
                     onOpenTotpMath = { viewModel.navigateTo(OnyxScreen.TotpExplanation) },
                     onOpenLicenses = { viewModel.navigateTo(OnyxScreen.Licenses) }
                 )
+            }
+
+            is OnyxScreen.Trash -> {
+                TrashScreen(
+                    trashedAccounts = trashedAccounts,
+                    onRestore = { accountId -> viewModel.restoreFromTrash(accountId) },
+                    onDeleteForever = { accountId -> viewModel.deleteFromTrashPermanently(accountId) },
+                    onOpenDetails = { accountId -> viewModel.navigateTo(OnyxScreen.TrashDetail(accountId)) },
+                    onBack = { viewModel.navigateTo(OnyxScreen.Settings) }
+                )
+            }
+
+            is OnyxScreen.TrashDetail -> {
+                val trashed = trashedAccounts.find { it.account.id == screen.accountId }
+                if (trashed != null) {
+                    CodeDetailScreen(
+                        account = trashed.account,
+                        currentTimeSeconds = currentTimeSeconds,
+                        isCopied = false,
+                        onBack = { viewModel.navigateTo(OnyxScreen.Trash) },
+                        onCopy = {},
+                        onEdit = {},
+                        onDelete = {},
+                        onRequestRevealSecret = { onUnlocked ->
+                            authenticateMandatory(
+                                context = context,
+                                titleRes = R.string.detail_biometric_reveal_title,
+                                subtitle = context.getString(R.string.detail_biometric_reveal_subtitle),
+                                onVerified = onUnlocked
+                            )
+                        },
+                        onCopySecret = { secret -> viewModel.copySecret(context, secret) },
+                        isTrashed = true,
+                        trashedDaysRemaining = trashed.daysRemaining(),
+                        onRestoreFromTrash = { viewModel.restoreFromTrash(trashed.account.id) }
+                    )
+                } else {
+                    viewModel.navigateTo(OnyxScreen.Trash)
+                }
             }
 
             is OnyxScreen.BackupSync -> {
@@ -510,10 +660,37 @@ private fun OnyxScreenHost(viewModel: OnyxViewModel) {
                     folderManager = viewModel.vaultFolders,
                     vaultResult = vaultResult,
                     qrExportState = qrExportState,
+                    backupHealth = backupHealth,
                     onExport = { viewModel.exportVault(it) },
                     onImport = { uri, pwd -> viewModel.importVault(uri, pwd) },
                     onClearResult = { viewModel.clearVaultResult() },
-                    onStartQrExport = { viewModel.prepareQrExport() },
+                    onStartQrExport = {
+                        authenticateMandatory(
+                            context = context,
+                            titleRes = R.string.qr_export_biometric_title,
+                            subtitle = context.getString(R.string.qr_export_biometric_subtitle),
+                            onVerified = { viewModel.prepareQrExport() }
+                        )
+                    },
+                    onRequireVaultExportAuth = { onVerified ->
+                        authenticateMandatory(
+                            context = context,
+                            titleRes = R.string.backup_biometric_export_title,
+                            subtitle = context.getString(R.string.backup_biometric_export_subtitle),
+                            onVerified = onVerified
+                        )
+                    },
+                    onRequireAutoBackupAuth = { onVerified ->
+                        authenticateMandatory(
+                            context = context,
+                            titleRes = R.string.backup_biometric_auto_title,
+                            subtitle = context.getString(R.string.backup_biometric_auto_subtitle),
+                            onVerified = onVerified
+                        )
+                    },
+                    onEnableAutoBackup = { pwd -> viewModel.enableAutoBackup(pwd) },
+                    onDisableAutoBackup = { viewModel.disableAutoBackup() },
+                    onImportCompetitorFile = { uri -> viewModel.importCompetitorBackup(uri, navigateToMainOnSuccess = false) },
                     onClearQrExport = { viewModel.clearQrExportState() },
                     onWipeAllAccounts = { viewModel.wipeAllAccountsAfterExport() },
                     onSystemPickerLaunched = { viewModel.onSystemPickerLaunched() },
@@ -548,3 +725,47 @@ private fun OnyxScreenHost(viewModel: OnyxViewModel) {
         }
     }
 }
+
+private fun authenticateMandatory(
+    context: Context,
+    titleRes: Int,
+    subtitle: String,
+    onVerified: () -> Unit
+) {
+    val activity = context.findFragmentActivity() ?: return
+    if (!BiometricAuthenticator.isAvailable(activity)) {
+        Toast.makeText(
+            context,
+            context.getString(R.string.biometric_unavailable),
+            Toast.LENGTH_LONG
+        ).show()
+        return
+    }
+    BiometricAuthenticator.authenticate(
+        activity = activity,
+        title = context.getString(titleRes),
+        subtitle = subtitle,
+        onSuccess = onVerified
+    )
+}
+
+/**
+ * Only non-sensitive informational/profile/settings screens allow screenshots & screen recording:
+ * Profile & Security, Settings, Welcome, and How TOTP Works.
+ * All OTP, scanner, key-entry, backup, and lock screens — plus any open Add Account sheet — remain
+ * strictly protected by FLAG_SECURE.
+ */
+internal fun isScreenshotAllowedForScreen(
+    screen: OnyxScreen,
+    isAddSheetVisible: Boolean
+): Boolean {
+    if (isAddSheetVisible) return false
+    return when (screen) {
+        is OnyxScreen.Profile,
+        is OnyxScreen.Settings,
+        is OnyxScreen.Welcome,
+        is OnyxScreen.TotpExplanation -> true
+        else -> false
+    }
+}
+

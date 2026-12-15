@@ -51,6 +51,7 @@ fun SearchScreen(
     onClearQuery: () -> Unit,
     onAccountClick: (OnyxAccount) -> Unit,
     onCopyCode: (OnyxAccount) -> Unit,
+    onIncrementCounter: (OnyxAccount) -> Unit = {},
     onCancel: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -203,15 +204,12 @@ fun SearchScreen(
                         }
                     } else {
                         filtered.forEachIndexed { index, account ->
-                            val code = TotpGenerator.generateTotpOrNull(
-                                secretBase32 = account.secret,
-                                timeSeconds = currentTimeSeconds,
-                                period = account.period,
-                                digits = account.digits,
-                                algorithm = account.algorithm
+                            val code = TotpGenerator.generateCodeForAccountOrNull(
+                                account = account,
+                                timeSeconds = currentTimeSeconds
                             )
                             val formattedCode = code?.let { TotpGenerator.formatCodeWithDot(it) } ?: invalidCodeLabel
-                            val remainingSeconds = TotpGenerator.getRemainingSeconds(account.period, currentTimeSeconds)
+                            val remainingSeconds = TotpGenerator.getRemainingSeconds(account.effectivePeriod, currentTimeSeconds)
                             val isCopied = copiedCodeId == account.id
 
                             AccountCodeCard(
@@ -220,7 +218,8 @@ fun SearchScreen(
                                 remainingSeconds = remainingSeconds,
                                 isCopied = isCopied,
                                 onCopy = { onCopyCode(account) },
-                                onOpenDetails = { onAccountClick(account) }
+                                onOpenDetails = { onAccountClick(account) },
+                                onIncrementCounter = if (account.isHotp) ({ onIncrementCounter(account) }) else null
                             )
 
                             if (index < filtered.size - 1) {

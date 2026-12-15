@@ -18,6 +18,13 @@
     <!-- TOTP & Common Labels -->
     <string name="copied_toast">تم النسخ</string>
     <string name="invalid_code_label">رمز غير صالح</string>
+    <string name="type_totp">TOTP</string>
+    <string name="type_hotp">HOTP</string>
+    <string name="type_steam">Steam Guard</string>
+    <string name="hotp_counter_label">العدّاد</string>
+    <string name="hotp_counter_value">#%1$d</string>
+    <string name="hotp_next_code_cta">توليد الرمز التالي (+1)</string>
+    <string name="cd_hotp_next">توليد رمز HOTP التالي</string>
     <plurals name="seconds_remaining_a11y">
         <item quantity="zero">متبقٍ %d ثانية</item>
         <item quantity="one">متبقٍ %d ثانية</item>
@@ -46,7 +53,9 @@
         <item quantity="many">%d حساب</item>
         <item quantity="other">%d حساب</item>
     </plurals>
-    <string name="main_sync_status">%1$s · تمت المزامنة منذ دقيقتين</string>
+    <string name="main_sync_status">%1$s · مخزّن مشفّراً محلياً</string>
+    <string name="main_status_backed_up">%1$s · آخر نسخة احتياطية %2$s</string>
+    <string name="main_status_needs_backup">%1$s · بحاجة لنسخ احتياطي</string>
     <string name="main_empty_hint">لا توجد حسابات مسجلة. انقر على + لإضافة حسابك الأول.</string>
     <string name="cd_search_codes">بحث في الرموز</string>
     <string name="cd_add_account">إضافة حساب جديد</string>
@@ -62,22 +71,45 @@
     <string name="add_sheet_subtitle">اختر طريقة إضافة الرمز</string>
     <string name="add_option_scan_qr">مسح رمز QR</string>
     <string name="add_option_manual_entry">إدخال يدوي</string>
-    <string name="add_option_import_apps">الاستيراد من تطبيقات أخرى</string>
+    <string name="add_option_import_apps">الاستيراد عبر QR (Google / Onyx)</string>
+    <string name="add_option_import_file">استيراد ملف (Aegis · 2FAS · Ente · URI)</string>
     <string name="add_option_import_vault">استيراد خزنة Onyx (.ox)</string>
 
     <!-- Code Detail Screen -->
     <string name="detail_header_title">الرمز</string>
     <string name="detail_copy_code">نسخ الرمز</string>
     <string name="detail_copied">تم النسخ</string>
+    <string name="detail_copy_short">نسخ</string>
+    <string name="detail_copied_short">تم</string>
     <string name="detail_edit">تعديل</string>
+    <string name="detail_qr_short">QR</string>
     <string name="detail_section_title">تفاصيل</string>
     <string name="detail_row_type">النوع</string>
     <string name="detail_row_digits">الأرقام</string>
     <string name="detail_row_period">الفترة</string>
     <string name="detail_row_added">أُضيف في</string>
     <string name="detail_delete_account">حذف الحساب</string>
-    <string name="detail_delete_confirm_title">حذف %1$s؟</string>
-    <string name="detail_delete_confirm_message">سيُحذف هذا الحساب نهائياً من Onyx. تأكد أن لديك طريقة أخرى لتسجيل الدخول أو نسخة احتياطية قبل المتابعة.</string>
+    <string name="detail_show_secret_qr">عرض المفتاح ورمز QR</string>
+    <string name="detail_secret_sheet_title">المفتاح السري ورمز QR</string>
+    <string name="detail_secret_sheet_subtitle">امسح هذا الرمز لنقل هذا الحساب منفرداً أو انسخ مفتاح Base32</string>
+    <string name="detail_secret_key_label">المفتاح السري (Base32)</string>
+    <string name="detail_copy_secret">نسخ المفتاح السري</string>
+    <string name="detail_secret_copied_toast">تم نسخ المفتاح السري (يُمسح خلال 30 ثانية)</string>
+    <string name="detail_secret_security_note">حافظ على سرية هذا الرمز والمفتاح؛ أي شخص يطّلع عليهما يمكنه توليد رموز التحقق الخاصة بك.</string>
+    <string name="detail_biometric_reveal_title">عرض المفتاح السري</string>
+    <string name="detail_biometric_reveal_subtitle">تحقق من هويتك لعرض المفتاح السري ورمز QR لهذا الحساب</string>
+    <string name="detail_biometric_edit_title">تعديل الحساب</string>
+    <string name="detail_biometric_edit_subtitle">تحقق من هويتك قبل تعديل بيانات الحساب</string>
+    <string name="detail_biometric_delete_title">حذف الحساب</string>
+    <string name="detail_biometric_delete_subtitle">تحقق من هويتك لحذف %1$s نهائياً</string>
+    <string name="detail_delete_confirm_title">نقل %1$s إلى سلة المحذوفات؟</string>
+    <string name="detail_delete_confirm_message">سيُحفظ هذا الحساب مشفّراً داخل سلة المحذوفات لمدة 30 يوماً قبل حذفه نهائياً.</string>
+    <string name="detail_steam_digits_value">5 أحرف</string>
+    <string name="detail_trashed_status_word">محذوف</string>
+    <string name="detail_trashed_days_badge">في سلة المحذوفات · %1$s</string>
+    <string name="detail_trashed_row_status">الحالة</string>
+    <string name="detail_trashed_row_status_value">موقوف في سلة المحذوفات</string>
+    <string name="detail_trashed_restore_cta">استعادة</string>
 
     <!-- Search Screen -->
     <string name="search_header_title">بحث</string>
@@ -112,6 +144,10 @@
     <!-- QR & Migration Scanners -->
     <string name="scanner_header_title">مسح رمز QR</string>
     <string name="scanner_manual_entry_cta">الإدخال اليدوي بدلًا من ذلك</string>
+    <string name="scanner_gallery_cta">المسح من صورة</string>
+    <string name="scanner_flash_on">إطفاء الفلاش</string>
+    <string name="scanner_flash_off">تشغيل الفلاش</string>
+    <string name="scanner_gallery_no_qr">لم يُعثر على رمز QR داخل الصورة المختارة.</string>
     <string name="scanner_parse_error">تعذّر قراءة الرمز</string>
     <string name="camera_permission_title">الكاميرا مطلوبة لمسح رموز QR</string>
     <string name="camera_permission_subtitle">يرجى السماح بالوصول للكاميرا لمسح الرموز بأمان على جهازك</string>
@@ -133,9 +169,9 @@
 
     <!-- Settings Screen -->
     <string name="settings_header_title">الإعدادات</string>
-    <string name="settings_profile_badge">م</string>
-    <string name="settings_profile_name">محمد</string>
-    <string name="settings_profile_status">Onyx لأندرويد · الحماية البيومترية نشطة</string>
+    <string name="settings_profile_default_name">مستخدم Onyx</string>
+    <string name="settings_profile_status_protected">Onyx لأندرويد · الحماية البيومترية نشطة</string>
+    <string name="settings_profile_status_local">Onyx لأندرويد · التشفير المحلي نشط</string>
     <string name="settings_section_security">الأمان والخصوصية</string>
     <string name="settings_biometric_title">القفل البيومتري</string>
     <string name="settings_biometric_subtitle">بصمة الإصبع والوجه لأندرويد</string>
@@ -146,13 +182,58 @@
     <string name="settings_section_backup">المزامنة والنسخ الاحتياطي</string>
     <string name="settings_vault_title">خزنة Onyx المشفرة</string>
     <string name="settings_vault_subtitle">ملفات .ox محلية بتشفير AES-256</string>
+    <string name="settings_vault_needs_backup">توجد %d تغييرات بدون نسخة احتياطية</string>
     <string name="settings_backup_footer">الحسابات مشفّرة على الجهاز عبر Android Keystore، وملفات .ox مشفّرة بكلمة مرورك قبل الحفظ.</string>
+    <!-- Profile & Security Dashboard Screen -->
+    <string name="profile_header_title">الملف الشخصي والأمان</string>
+    <string name="profile_change_photo">اختيار صورة</string>
+    <string name="profile_remove_photo">إزالة الصورة</string>
+    <string name="profile_add_name">إضافة اسم</string>
+    <string name="profile_edit_name">تعديل الاسم</string>
+    <string name="profile_name_label">الاسم</string>
+    <string name="profile_name_placeholder">أدخل اسمك</string>
+    <string name="profile_save_name">حفظ الاسم</string>
+    <string name="profile_saved_toast">تم تحديث الملف الشخصي</string>
+    <string name="profile_avatar_error">تعذّر تحميل الصورة المختارة</string>
+    <string name="profile_security_dashboard">لوحة الأمان</string>
+    <string name="profile_sec_keystore_title">تشفير عتادي عبر Keystore</string>
+    <string name="profile_sec_keystore_sub">تشفير AES-256-GCM محلي · لا يغادر الجهاز</string>
+    <string name="profile_sec_biometric_title">قفل التطبيق البيومتري</string>
+    <string name="profile_sec_biometric_on">مفعّل · العمليات الحساسة محمية بالبصمة</string>
+    <string name="profile_sec_biometric_off">قفل التطبيق متوقف · التصدير والتعديل محميان بالبصمة</string>
+    <string name="profile_sec_backup_title">صحة النسخ الاحتياطي للخزنة</string>
+    <string name="profile_sec_open_backup">إدارة النسخ الاحتياطي والخزنة</string>
     <string name="settings_section_guide">التجربة والدليل</string>
     <string name="settings_welcome_row">شاشة الترحيب (الثقة، بالأرقام)</string>
     <string name="settings_totp_math_row">شرح TOTP (الرياضيات، ببساطة)</string>
     <string name="settings_section_about">حول التطبيق</string>
     <string name="settings_version_row">الإصدار</string>
     <string name="settings_licenses_row">التراخيص مفتوحة المصدر</string>
+    <string name="settings_section_trash">الحسابات المحذوفة</string>
+    <string name="settings_trash_title">سلة المحذوفات</string>
+    <string name="settings_trash_subtitle_empty">فارغة · تُحفظ المحذوفات لمدة 30 يوماً</string>
+    <string name="settings_trash_subtitle_count">%1$s · تُحفظ 30 يوماً قبل المسح النهائي</string>
+    <string name="trash_biometric_title">سلة المحذوفات</string>
+    <string name="trash_biometric_subtitle">تحقق من هويتك للوصول إلى الحسابات المحذوفة</string>
+    <string name="trash_header_title">سلة المحذوفات</string>
+    <string name="trash_subtitle">تُحفظ الحسابات المحذوفة مشفّرة لمدة 30 يوماً قبل إزالتها نهائياً. انقر مرتين على الحساب لعرض التفاصيل.</string>
+    <string name="trash_empty_title">سلة المحذوفات فارغة</string>
+    <string name="trash_empty_subtitle">عند حذف أي حساب، يبقى محفوظاً هنا بأمان لمدة 30 يوماً حتى تتمكن من استعادته في أي وقت.</string>
+    <string name="trash_restore_button">استعادة</string>
+    <string name="trash_delete_forever_button">حذف نهائي</string>
+    <plurals name="trash_days_remaining">
+        <item quantity="zero">أقل من يوم</item>
+        <item quantity="one">متبقٍ يوم واحد</item>
+        <item quantity="two">متبقٍ يومان</item>
+        <item quantity="few">متبقٍ %d أيام</item>
+        <item quantity="many">متبقٍ %d يوماً</item>
+        <item quantity="other">متبقٍ %d يوماً</item>
+    </plurals>
+    <string name="trash_moved_toast">تم نقل الحساب إلى سلة المحذوفات لمدة 30 يوماً</string>
+    <string name="trash_restored_toast">تمت استعادة الحساب بنجاح</string>
+    <string name="trash_deleted_forever_toast">تم حذف الحساب نهائياً</string>
+    <string name="trash_delete_confirm_title">حذف %1$s نهائياً؟</string>
+    <string name="trash_delete_confirm_message">سيتم مسح هذا الحساب ومفتاحه السري نهائياً ولن يمكن استرجاعه بعد ذلك.</string>
     <string name="settings_footer_privacy">بلا حسابات · بلا خوادم · كل شيء على جهازك</string>
 
     <!-- Backup & Sync Screen -->
@@ -183,15 +264,48 @@
     <string name="backup_import_confirm">استيراد</string>
     <string name="backup_result_success_title">تم بنجاح</string>
     <string name="backup_result_error_title">لم تكتمل العملية</string>
+    <string name="backup_section_health">صحة النسخ الاحتياطي</string>
+    <string name="backup_health_empty_title">لا توجد حسابات للنسخ بعد</string>
+    <string name="backup_health_empty_sub">أضف حسابك الأول لبدء تتبّع حالة النسخ الاحتياطي.</string>
+    <string name="backup_health_never_title">لا توجد نسخة احتياطية .ox بعد</string>
+    <string name="backup_health_never_sub">%1$s محفوظة على هذا الجهاز فقط. صدّر خزنة .ox لحماية حساباتك.</string>
+    <string name="backup_health_needs_title">النسخة الاحتياطية بحاجة للتحديث</string>
+    <string name="backup_health_needs_sub">يوجد %1$d تغيير/حساب لم يُنسخ احتياطياً منذ آخر نسخة (%2$s).</string>
+    <string name="backup_health_ok_title">جميع الحسابات منسوخة احتياطياً</string>
+    <string name="backup_health_ok_sub">آخر نسخة .ox: %1$s</string>
+    <string name="backup_health_now_cta">نسخ احتياطي الآن</string>
+    <string name="backup_auto_title">النسخ الاحتياطي التلقائي (.ox)</string>
+    <string name="backup_auto_subtitle_on">يتحدّث تلقائياً عند التغيير بكلمة مرور محمية في Keystore</string>
+    <string name="backup_auto_subtitle_off">حفظ ملف .ox مشفّر تلقائياً في مجلدك عند إضافة أو تعديل أي حساب</string>
+    <string name="backup_auto_sheet_title">تفعيل النسخ التلقائي</string>
+    <string name="backup_auto_sheet_subtitle">اختر كلمة مرور للنسخ التلقائي .ox؛ تُحفظ مشفّرة داخل Android Keystore حتى تتمكن من استرجاعها على أي جهاز.</string>
+    <string name="backup_auto_confirm">تفعيل النسخ التلقائي</string>
+    <string name="backup_auto_success">تم تحديث النسخة التلقائية: %1$s</string>
+    <string name="backup_biometric_export_title">تصدير الخزنة</string>
+    <string name="backup_biometric_export_subtitle">تحقق من هويتك قبل تصدير خزنة .ox المشفّرة</string>
+    <string name="backup_biometric_auto_title">النسخ الاحتياطي التلقائي</string>
+    <string name="backup_biometric_auto_subtitle">تحقق من هويتك لتعديل إعدادات النسخ الاحتياطي التلقائي</string>
+    <string name="backup_time_just_now">الآن</string>
+    <string name="backup_time_minutes_ago">منذ %d د</string>
+    <string name="backup_time_hours_ago">منذ %d س</string>
     <string name="backup_section_transfer">نقل إلى تطبيق آخر</string>
     <string name="backup_export_qr_title">تصدير برمز QR</string>
     <string name="backup_export_qr_subtitle">نقل فوري لتطبيقات المصادقة الأخرى</string>
+    <string name="backup_import_apps_title">استيراد من ملف تطبيق آخر</string>
+    <string name="backup_import_apps_subtitle">Aegis (JSON) · 2FAS · Ente Auth · URI</string>
+    <string name="competitor_import_success">تم استيراد %1$s من %2$s</string>
+    <string name="competitor_import_all_duplicates">جميع الحسابات في ملف %1$s موجودة مسبقاً (%2$d مكرر)</string>
+    <string name="format_aegis">Aegis</string>
+    <string name="format_2fas">2FAS</string>
+    <string name="format_ente">Ente Auth</string>
+    <string name="format_uri_list">قائمة URI</string>
     <string name="qr_export_empty_error">لا توجد حسابات محفوظة لتصديرها حالياً.</string>
     <string name="qr_export_no_valid_accounts">تعذّر تجهيز أي حساب صالح للتصدير.</string>
     <string name="qr_export_sheet_title">تصدير الحسابات</string>
+    <string name="qr_export_biometric_title">تصدير الحسابات</string>
+    <string name="qr_export_biometric_subtitle">تحقق من هويتك لعرض رموز تصدير الحسابات</string>
     <string name="qr_export_sheet_subtitle_single">امسح الرمز من تطبيق المصادقة الآخر</string>
     <string name="qr_export_sheet_subtitle_multi">امسح الرموز بالترتيب (%1$d من %2$d)</string>
-    <string name="qr_export_batch_badge">الرمز %1$d من %2$d</string>
     <string name="qr_export_previous">السابق</string>
     <string name="qr_export_next">التالي</string>
     <string name="qr_export_done">تم</string>
@@ -237,6 +351,7 @@
     <string name="error_unsupported_algorithm">خوارزمية غير مدعومة</string>
     <string name="error_invalid_digits">عدد الأرقام يجب أن يكون 6 أو 8</string>
     <string name="error_invalid_period">الفترة يجب أن تكون بين 1 و 3600 ثانية</string>
+    <string name="error_invalid_counter">قيمة العدّاد يجب أن تكون 0 أو أكبر</string>
     <string name="error_migration_decode_failed">تعذّر فك رمز النقل</string>
     <string name="error_migration_no_supported_accounts">الرمز لا يحتوي على حسابات TOTP مدعومة</string>
     <plurals name="imported_accounts_success">

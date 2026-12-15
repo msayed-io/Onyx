@@ -49,9 +49,12 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -78,7 +81,7 @@ import com.example.ui.theme.ThmanyahSerifTextFamily
 fun ManualEntryScreen(
     onCancel: () -> Unit,
     /** Returns null on success or an error message to show. */
-    onSave: (issuer: String, account: String, secret: String, algorithm: String, digits: Int, period: Int) -> String?,
+    onSave: (issuer: String, account: String, secret: String, algorithm: String, digits: Int, period: Int, type: String, counter: Long) -> String?,
     existing: OnyxAccount? = null,
     modifier: Modifier = Modifier
 ) {
@@ -88,9 +91,11 @@ fun ManualEntryScreen(
     var secretKey by remember { mutableStateOf(existing?.secret ?: "") }
     var isSecretVisible by remember { mutableStateOf(false) }
 
+    var otpType by remember { mutableStateOf(existing?.let { OnyxAccount.normalizeType(it.type) } ?: OnyxAccount.TYPE_TOTP) }
     var algorithm by remember { mutableStateOf(existing?.algorithm ?: "SHA-1") }
     var digits by remember { mutableIntStateOf(existing?.digits ?: 6) }
     var period by remember { mutableIntStateOf(existing?.period ?: 30) }
+    var counterText by remember { mutableStateOf((existing?.counter ?: 0L).toString()) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val isEdit = existing != null
     val canSave = issuer.isNotBlank() && accountName.isNotBlank() && secretKey.isNotBlank()
@@ -193,33 +198,32 @@ fun ManualEntryScreen(
                         color = Label,
                         modifier = Modifier.width(80.dp)
                     )
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        BasicTextField(
-                            value = accountName,
-                            onValueChange = { accountName = it },
-                            singleLine = true,
-                            textStyle = TextStyle(
-                                fontFamily = ThmanyahSansFamily,
-                                fontSize = 15.sp,
-                                color = Label
-                            ),
-                            cursorBrush = SolidColor(OnyxAccent),
-                            modifier = Modifier
-                                .testTag("input_account_name")
-                                .weight(1f),
-                            decorationBox = { inner ->
-                                if (accountName.isEmpty()) {
-                                    Text(
-                                        text = stringResource(R.string.manual_placeholder_account),
-                                        fontFamily = ThmanyahSansFamily,
-                                        fontSize = 14.sp,
-                                        color = TertiaryLabel
-                                    )
-                                }
-                                inner()
+                    BasicTextField(
+                        value = accountName,
+                        onValueChange = { accountName = it },
+                        singleLine = true,
+                        textStyle = TextStyle(
+                            fontFamily = ThmanyahSansFamily,
+                            fontSize = 15.sp,
+                            color = Label,
+                            textDirection = TextDirection.ContentOrLtr
+                        ),
+                        cursorBrush = SolidColor(OnyxAccent),
+                        modifier = Modifier
+                            .testTag("input_account_name")
+                            .weight(1f),
+                        decorationBox = { inner ->
+                            if (accountName.isEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.manual_placeholder_account),
+                                    fontFamily = ThmanyahSansFamily,
+                                    fontSize = 14.sp,
+                                    color = TertiaryLabel
+                                )
                             }
-                        )
-                    }
+                            inner()
+                        }
+                    )
                 }
 
                 HorizontalDivider(thickness = 0.5.dp, color = Separator, modifier = Modifier.padding(horizontal = 16.dp))
@@ -239,35 +243,34 @@ fun ManualEntryScreen(
                         color = Label,
                         modifier = Modifier.width(80.dp)
                     )
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        BasicTextField(
-                            value = secretKey,
-                            onValueChange = { secretKey = it },
-                            singleLine = true,
-                            visualTransformation = if (isSecretVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                            textStyle = TextStyle(
-                                fontFamily = ThmanyahSansFamily,
-                                fontSize = 14.sp,
-                                letterSpacing = 1.sp,
-                                color = Label
-                            ),
-                            cursorBrush = SolidColor(OnyxAccent),
-                            modifier = Modifier
-                                .testTag("input_secret_key")
-                                .weight(1f),
-                            decorationBox = { inner ->
-                                if (secretKey.isEmpty()) {
-                                    Text(
-                                        text = stringResource(R.string.manual_placeholder_secret),
-                                        fontFamily = ThmanyahSansFamily,
-                                        fontSize = 14.sp,
-                                        color = TertiaryLabel
-                                    )
-                                }
-                                inner()
+                    BasicTextField(
+                        value = secretKey,
+                        onValueChange = { secretKey = it },
+                        singleLine = true,
+                        visualTransformation = if (isSecretVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                        textStyle = TextStyle(
+                            fontFamily = ThmanyahSansFamily,
+                            fontSize = 14.sp,
+                            letterSpacing = 1.sp,
+                            color = Label,
+                            textDirection = TextDirection.Ltr
+                        ),
+                        cursorBrush = SolidColor(OnyxAccent),
+                        modifier = Modifier
+                            .testTag("input_secret_key")
+                            .weight(1f),
+                        decorationBox = { inner ->
+                            if (secretKey.isEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.manual_placeholder_secret),
+                                    fontFamily = ThmanyahSansFamily,
+                                    fontSize = 14.sp,
+                                    color = TertiaryLabel
+                                )
                             }
-                        )
-                    }
+                            inner()
+                        }
+                    )
                     IconButton(
                         onClick = { isSecretVisible = !isSecretVisible },
                         modifier = Modifier.size(32.dp)
@@ -299,87 +302,178 @@ fun ManualEntryScreen(
                     .fillMaxWidth()
                     .onyxCardSurface(CardShape)
             ) {
-                // Type Row
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(text = stringResource(R.string.manual_label_type), fontFamily = ThmanyahSansFamily, fontSize = 16.sp, color = Label)
-                    Text(text = "TOTP", fontFamily = ThmanyahSansFamily, fontSize = 15.sp, color = SecondaryLabel)
+                // Type Row (Cycles: TOTP -> HOTP -> Steam Guard)
+                val typeLabel = when (otpType) {
+                    OnyxAccount.TYPE_HOTP -> stringResource(R.string.type_hotp)
+                    OnyxAccount.TYPE_STEAM -> stringResource(R.string.type_steam)
+                    else -> stringResource(R.string.type_totp)
                 }
-
-                HorizontalDivider(thickness = 0.5.dp, color = Separator, modifier = Modifier.padding(horizontal = 16.dp))
-
-                // Algorithm Row (Toggleable)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp)
                         .clickable {
-                            algorithm = when (algorithm) {
-                                "SHA-1" -> "SHA-256"
-                                "SHA-256" -> "SHA-512"
-                                else -> "SHA-1"
+                            otpType = when (otpType) {
+                                OnyxAccount.TYPE_TOTP -> OnyxAccount.TYPE_HOTP
+                                OnyxAccount.TYPE_HOTP -> OnyxAccount.TYPE_STEAM
+                                else -> OnyxAccount.TYPE_TOTP
+                            }
+                            if (otpType == OnyxAccount.TYPE_STEAM) {
+                                algorithm = "SHA-1"
+                                digits = OnyxAccount.STEAM_DIGITS
+                                period = 30
+                            } else if (digits !in listOf(6, 8)) {
+                                digits = 6
                             }
                         }
-                        .padding(horizontal = 16.dp),
+                        .padding(horizontal = 16.dp)
+                        .testTag("manual_type_row"),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(text = stringResource(R.string.manual_label_algorithm), fontFamily = ThmanyahSansFamily, fontSize = 16.sp, color = Label)
+                    Text(text = stringResource(R.string.manual_label_type), fontFamily = ThmanyahSansFamily, fontSize = 16.sp, color = Label)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(text = algorithm, fontFamily = ThmanyahSansFamily, fontSize = 15.sp, color = OnyxAccent)
+                        Text(text = typeLabel, fontFamily = ThmanyahSansFamily, fontSize = 15.sp, color = OnyxAccent)
                         Icon(imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = SecondaryLabel, modifier = Modifier.size(18.dp))
                     }
                 }
 
                 HorizontalDivider(thickness = 0.5.dp, color = Separator, modifier = Modifier.padding(horizontal = 16.dp))
 
-                // Digits Row (Toggleable 6 / 8)
+                // Algorithm Row
+                val isSteam = otpType == OnyxAccount.TYPE_STEAM
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp)
-                        .clickable { digits = if (digits == 6) 8 else 6 }
+                        .then(
+                            if (!isSteam) {
+                                Modifier.clickable {
+                                    algorithm = when (algorithm) {
+                                        "SHA-1" -> "SHA-256"
+                                        "SHA-256" -> "SHA-512"
+                                        else -> "SHA-1"
+                                    }
+                                }
+                            } else Modifier
+                        )
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(text = stringResource(R.string.manual_label_algorithm), fontFamily = ThmanyahSansFamily, fontSize = 16.sp, color = Label)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(text = if (isSteam) "SHA-1" else algorithm, fontFamily = ThmanyahSansFamily, fontSize = 15.sp, color = if (isSteam) SecondaryLabel else OnyxAccent)
+                        if (!isSteam) {
+                            Icon(imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = SecondaryLabel, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+
+                HorizontalDivider(thickness = 0.5.dp, color = Separator, modifier = Modifier.padding(horizontal = 16.dp))
+
+                // Digits Row
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .then(
+                            if (!isSteam) Modifier.clickable { digits = if (digits == 6) 8 else 6 }
+                            else Modifier
+                        )
                         .padding(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(text = stringResource(R.string.manual_label_digits), fontFamily = ThmanyahSansFamily, fontSize = 16.sp, color = Label)
-                    Text(text = "$digits", fontFamily = ThmanyahSansFamily, fontSize = 15.sp, color = OnyxAccent, style = TextStyle(fontFeatureSettings = "tnum"))
+                    Text(
+                        text = if (isSteam) stringResource(R.string.detail_steam_digits_value) else "$digits",
+                        fontFamily = ThmanyahSansFamily,
+                        fontSize = 15.sp,
+                        color = if (isSteam) SecondaryLabel else OnyxAccent,
+                        style = TextStyle(fontFeatureSettings = "tnum")
+                    )
                 }
 
                 HorizontalDivider(thickness = 0.5.dp, color = Separator, modifier = Modifier.padding(horizontal = 16.dp))
 
-                // Period Row (cycles 30 → 60 → 90 → 15 → 30)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                        .clickable {
-                            period = when (period) {
-                                30 -> 60
-                                60 -> 90
-                                90 -> 15
-                                else -> 30
+                // Period (TOTP/Steam) or Initial Counter (HOTP)
+                if (otpType == OnyxAccount.TYPE_HOTP) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(text = stringResource(R.string.hotp_counter_label), fontFamily = ThmanyahSansFamily, fontSize = 16.sp, color = Label)
+                        BasicTextField(
+                            value = counterText,
+                            onValueChange = { raw ->
+                                val filtered = raw.filter { it.isDigit() }
+                                if (filtered.length <= 12) counterText = filtered
+                            },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            textStyle = TextStyle(
+                                fontFamily = ThmanyahSansFamily,
+                                fontSize = 15.sp,
+                                color = OnyxAccent,
+                                fontFeatureSettings = "tnum",
+                                textAlign = TextAlign.End,
+                                textDirection = TextDirection.Ltr
+                            ),
+                            cursorBrush = SolidColor(OnyxAccent),
+                            modifier = Modifier
+                                .width(96.dp)
+                                .testTag("input_hotp_counter"),
+                            decorationBox = { inner ->
+                                if (counterText.isEmpty()) {
+                                    Text(
+                                        text = "0",
+                                        fontFamily = ThmanyahSansFamily,
+                                        fontSize = 15.sp,
+                                        color = TertiaryLabel,
+                                        textAlign = TextAlign.End,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                                inner()
                             }
-                        }
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(text = stringResource(R.string.manual_label_period), fontFamily = ThmanyahSansFamily, fontSize = 16.sp, color = Label)
-                    Text(
-                        text = pluralStringResource(R.plurals.seconds_value, period, period),
-                        fontFamily = ThmanyahSansFamily,
-                        fontSize = 15.sp,
-                        color = OnyxAccent,
-                        style = TextStyle(fontFeatureSettings = "tnum")
-                    )
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .then(
+                                if (!isSteam) {
+                                    Modifier.clickable {
+                                        period = when (period) {
+                                            30 -> 60
+                                            60 -> 90
+                                            90 -> 15
+                                            else -> 30
+                                        }
+                                    }
+                                } else Modifier
+                            )
+                            .padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(text = stringResource(R.string.manual_label_period), fontFamily = ThmanyahSansFamily, fontSize = 16.sp, color = Label)
+                        val shownPeriod = if (isSteam) 30 else period
+                        Text(
+                            text = pluralStringResource(R.plurals.seconds_value, shownPeriod, shownPeriod),
+                            fontFamily = ThmanyahSansFamily,
+                            fontSize = 15.sp,
+                            color = if (isSteam) SecondaryLabel else OnyxAccent,
+                            style = TextStyle(fontFeatureSettings = "tnum")
+                        )
+                    }
                 }
             }
 
@@ -413,7 +507,17 @@ fun ManualEntryScreen(
             // Bottom CTA Button
             Button(
                 onClick = {
-                    errorMessage = onSave(issuer, accountName, secretKey, algorithm, digits, period)
+                    val parsedCounter = counterText.toLongOrNull() ?: 0L
+                    errorMessage = onSave(
+                        issuer,
+                        accountName,
+                        secretKey,
+                        if (otpType == OnyxAccount.TYPE_STEAM) "SHA-1" else algorithm,
+                        if (otpType == OnyxAccount.TYPE_STEAM) OnyxAccount.STEAM_DIGITS else digits,
+                        if (otpType == OnyxAccount.TYPE_TOTP) period else 30,
+                        otpType,
+                        if (otpType == OnyxAccount.TYPE_HOTP) parsedCounter else 0L
+                    )
                 },
                 enabled = canSave,
                 modifier = Modifier
@@ -455,7 +559,7 @@ fun ManualEntryScreen(
         // Floating Top Header Capsule
         FloatingHeaderCapsule(
             title = stringResource(if (isEdit) R.string.manual_header_edit else R.string.manual_header_new),
-            trailingIcon = {
+            backButton = {
                 CapsuleCloseButton(
                     onClick = onCancel,
                     testTag = "manual_entry_cancel_button",

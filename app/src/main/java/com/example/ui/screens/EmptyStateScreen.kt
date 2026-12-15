@@ -18,8 +18,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.Button
@@ -79,6 +81,7 @@ fun EmptyStateScreen(
                     topOffset = topOffset,
                     scrollProgress = { 0f },
                 )
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(top = topOffset + 88.dp, bottom = 128.dp)
                 .padding(horizontal = 32.dp),

@@ -1,7 +1,11 @@
 package com.example.ui.screens
 
 import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.view.PreviewView
+import com.example.camera.GalleryQrDecoder
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -34,6 +38,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.FlashOff
+import androidx.compose.material.icons.outlined.FlashOn
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -101,16 +108,65 @@ fun MigrationScannerScreen(
     onClose: () -> Unit,
     onMigrationScanned: (raw: String) -> OnyxViewModel.MigrationScanOutcome,
     onFinishPartial: () -> Unit,
+    onSystemPickerLaunched: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var scanError by remember { mutableStateOf<String?>(null) }
     var alreadyScannedHint by remember { mutableStateOf(false) }
     var hintGeneration by remember { mutableIntStateOf(0) }
+    var hasFlash by remember { mutableStateOf(false) }
+    var isTorchOn by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
     val cameraPermissionState = rememberPermissionState(Manifest.permission.CAMERA)
     val lifecycleOwner = LocalLifecycleOwner.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+
+    val processMigrationPayload: (rawBarcode: String, onNeedRescan: () -> Unit) -> Unit = { rawBarcode, onNeedRescan ->
+        if (!MigrationPayloadDecoder.isMigrationUri(rawBarcode)) {
+            scanError = context.getString(R.string.migration_wrong_qr)
+            onNeedRescan()
+        } else {
+            when (val outcome = onMigrationScanned(rawBarcode)) {
+                is OnyxViewModel.MigrationScanOutcome.Completed -> {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                }
+                is OnyxViewModel.MigrationScanOutcome.ContinueScanning -> {
+                    scanError = null
+                    if (outcome.alreadyScannedBatch) {
+                        alreadyScannedHint = true
+                        hintGeneration++
+                    } else {
+                        alreadyScannedHint = false
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    }
+                    scope.launch {
+                        delay(if (outcome.alreadyScannedBatch) 1000L else 700L)
+                        onNeedRescan()
+                    }
+                }
+                is OnyxViewModel.MigrationScanOutcome.Error -> {
+                    scanError = outcome.message
+                    onNeedRescan()
+                }
+            }
+        }
+    }
+
+    val galleryPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val decoded = GalleryQrDecoder.decodeFromUri(context, uri)
+                if (decoded == null) {
+                    scanError = context.getString(R.string.scanner_gallery_no_qr)
+                } else {
+                    processMigrationPayload(decoded) {}
+                }
+            }
+        }
+    }
 
     val infiniteTransition = rememberInfiniteTransition(label = "scanner_laser")
     val laserOffsetRatio by infiniteTransition.animateFloat(
@@ -133,36 +189,13 @@ fun MigrationScannerScreen(
 
         val engine = remember(lifecycleOwner, previewView) {
             var engineRef: QrScannerEngine? = null
-            QrScannerEngine(lifecycleOwner, previewView) { rawBarcode ->
-                if (!MigrationPayloadDecoder.isMigrationUri(rawBarcode)) {
-                    scanError = context.getString(R.string.migration_wrong_qr)
+            QrScannerEngine(
+                lifecycleOwner = lifecycleOwner,
+                previewView = previewView,
+                onFlashAvailabilityChanged = { available -> hasFlash = available }
+            ) { rawBarcode ->
+                processMigrationPayload(rawBarcode) {
                     engineRef?.rescan()
-                    return@QrScannerEngine
-                }
-
-                when (val outcome = onMigrationScanned(rawBarcode)) {
-                    is OnyxViewModel.MigrationScanOutcome.Completed -> {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    }
-                    is OnyxViewModel.MigrationScanOutcome.ContinueScanning -> {
-                        scanError = null
-                        if (outcome.alreadyScannedBatch) {
-                            alreadyScannedHint = true
-                            hintGeneration++
-                        } else {
-                            alreadyScannedHint = false
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        }
-                        // Brief pause before re-arming camera so the user has time to switch to the next QR
-                        scope.launch {
-                            delay(if (outcome.alreadyScannedBatch) 1000L else 700L)
-                            engineRef?.rescan()
-                        }
-                    }
-                    is OnyxViewModel.MigrationScanOutcome.Error -> {
-                        scanError = outcome.message
-                        engineRef?.rescan()
-                    }
                 }
             }.also { engineRef = it }
         }
@@ -213,7 +246,7 @@ fun MigrationScannerScreen(
                             .align(Alignment.BottomCenter)
                             .navigationBarsPadding()
                             .padding(horizontal = 24.dp)
-                            .padding(bottom = if (session.totalBatches > 1) 188.dp else 110.dp)
+                            .padding(bottom = if (session.totalBatches > 1) 244.dp else 166.dp)
                             .background(SystemRed.copy(alpha = 0.92f), RoundedCornerShape(16.dp))
                             .padding(horizontal = 16.dp, vertical = 12.dp)
                     ) {
@@ -238,7 +271,7 @@ fun MigrationScannerScreen(
 
             FloatingHeaderCapsule(
                 title = stringResource(R.string.migration_header_title),
-                trailingIcon = {
+                backButton = {
                     CapsuleCloseButton(
                         onClick = onClose,
                         testTag = "migration_close_button",
@@ -304,126 +337,216 @@ fun MigrationScannerScreen(
                 }
             }
 
-            // Bottom guidance OR multi-QR batch progress card (keeps camera active like Google Authenticator)
-            if (session.totalBatches > 1) {
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
-                        .padding(bottom = 24.dp, start = 20.dp, end = 20.dp)
-                        .fillMaxWidth()
-                        .onyxCardSurface(CardShape, elevated = true)
-                        .padding(horizontal = 18.dp, vertical = 14.dp)
-                        .testTag("migration_batch_progress_card"),
-                    horizontalAlignment = Alignment.CenterHorizontally
+            // Bottom Action Area: Gallery QR Picker + Flash + Guidance / Multi-QR Progress
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(bottom = 24.dp, start = 20.dp, end = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
+                    Box(
+                        modifier = Modifier
+                            .height(48.dp)
+                            .shadow(6.dp, RoundedCornerShape(percent = 50))
+                            .clip(RoundedCornerShape(percent = 50))
+                            .onyxCardSurface(RoundedCornerShape(percent = 50), elevated = true)
+                            .clickable {
+                                onSystemPickerLaunched()
+                                galleryPicker.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            }
+                            .testTag("migration_gallery_button")
+                            .padding(horizontal = 18.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.CheckCircle,
-                            contentDescription = null,
-                            tint = SystemGreen,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(
-                                R.string.migration_multi_progress_title,
-                                session.scannedIndices.size,
-                                session.totalBatches
-                            ),
-                            fontFamily = ThmanyahSansFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 15.sp,
-                            color = Label
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // Step pills showing scanned vs pending QR batches
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        for (idx in 0 until session.totalBatches) {
-                            val scanned = idx in session.scannedIndices
-                            Box(
-                                modifier = Modifier
-                                    .height(6.dp)
-                                    .width(if (scanned) 20.dp else 10.dp)
-                                    .clip(CircleShape)
-                                    .background(if (scanned) SystemGreen else TertiaryLabel)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Outlined.PhotoLibrary,
+                                contentDescription = null,
+                                tint = OnyxAccent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.scanner_gallery_cta),
+                                fontFamily = ThmanyahSansFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 14.sp,
+                                color = Label
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = stringResource(
-                            if (alreadyScannedHint) R.string.migration_multi_already_scanned
-                            else R.string.migration_multi_scan_next
-                        ),
-                        fontFamily = ThmanyahSerifTextFamily,
-                        fontSize = 13.sp,
-                        color = if (alreadyScannedHint) OnyxAccent else SecondaryLabel,
-                        textAlign = TextAlign.Center
-                    )
-
-                    AnimatedVisibility(visible = session.collectedAccounts.isNotEmpty()) {
-                        val collectedCountText = pluralStringResource(
-                            R.plurals.accounts_count,
-                            session.collectedAccounts.size,
-                            session.collectedAccounts.size
-                        )
+                    if (hasFlash) {
                         Box(
                             modifier = Modifier
-                                .padding(top = 10.dp)
+                                .size(48.dp)
+                                .shadow(6.dp, CircleShape)
                                 .clip(CircleShape)
-                                .background(TertiarySystemBackground)
-                                .clickable(onClick = onFinishPartial)
-                                .padding(horizontal = 14.dp, vertical = 7.dp)
-                                .testTag("migration_finish_partial_button")
+                                .onyxCardSurface(CircleShape, elevated = true)
+                                .clickable {
+                                    val next = !isTorchOn
+                                    isTorchOn = next
+                                    engine.setTorchEnabled(next)
+                                }
+                                .testTag("migration_torch_button"),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = stringResource(R.string.migration_multi_finish_now, collectedCountText),
-                                fontFamily = ThmanyahSansFamily,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 12.sp,
-                                color = OnyxAccent
+                            Icon(
+                                imageVector = if (isTorchOn) Icons.Outlined.FlashOn else Icons.Outlined.FlashOff,
+                                contentDescription = stringResource(
+                                    if (isTorchOn) R.string.scanner_flash_on else R.string.scanner_flash_off
+                                ),
+                                tint = if (isTorchOn) OnyxAccent else Label,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
                 }
-            } else {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
-                        .padding(bottom = 32.dp, start = 24.dp, end = 24.dp)
-                        .onyxCardSurface(RoundedCornerShape(percent = 50), elevated = true)
-                        .padding(horizontal = 18.dp, vertical = 12.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.migration_guidance),
-                        fontFamily = ThmanyahSerifTextFamily,
-                        fontSize = 13.sp,
-                        color = Label,
-                        textAlign = TextAlign.Center
-                    )
+
+                if (session.totalBatches > 1) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onyxCardSurface(CardShape, elevated = true)
+                            .padding(horizontal = 18.dp, vertical = 14.dp)
+                            .testTag("migration_batch_progress_card"),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.CheckCircle,
+                                contentDescription = null,
+                                tint = SystemGreen,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(
+                                    R.string.migration_multi_progress_title,
+                                    session.scannedIndices.size,
+                                    session.totalBatches
+                                ),
+                                fontFamily = ThmanyahSansFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp,
+                                color = Label
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            for (idx in 0 until session.totalBatches) {
+                                val scanned = idx in session.scannedIndices
+                                Box(
+                                    modifier = Modifier
+                                        .height(6.dp)
+                                        .width(if (scanned) 20.dp else 10.dp)
+                                        .clip(CircleShape)
+                                        .background(if (scanned) SystemGreen else TertiaryLabel)
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Text(
+                            text = stringResource(
+                                if (alreadyScannedHint) R.string.migration_multi_already_scanned
+                                else R.string.migration_multi_scan_next
+                            ),
+                            fontFamily = ThmanyahSerifTextFamily,
+                            fontSize = 13.sp,
+                            color = if (alreadyScannedHint) OnyxAccent else SecondaryLabel,
+                            textAlign = TextAlign.Center
+                        )
+
+                        AnimatedVisibility(visible = session.collectedAccounts.isNotEmpty()) {
+                            val collectedCountText = pluralStringResource(
+                                R.plurals.accounts_count,
+                                session.collectedAccounts.size,
+                                session.collectedAccounts.size
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .padding(top = 10.dp)
+                                    .clip(CircleShape)
+                                    .background(TertiarySystemBackground)
+                                    .clickable(onClick = onFinishPartial)
+                                    .padding(horizontal = 14.dp, vertical = 7.dp)
+                                    .testTag("migration_finish_partial_button")
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.migration_multi_finish_now, collectedCountText),
+                                    fontFamily = ThmanyahSansFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 12.sp,
+                                    color = OnyxAccent
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .onyxCardSurface(RoundedCornerShape(percent = 50), elevated = true)
+                            .padding(horizontal = 18.dp, vertical = 12.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.migration_guidance),
+                            fontFamily = ThmanyahSerifTextFamily,
+                            fontSize = 13.sp,
+                            color = Label,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
         }
     } else {
+        val topOffset = WindowInsets.statusBars
+            .union(WindowInsets.displayCutout)
+            .asPaddingValues()
+            .calculateTopPadding()
+            .coerceAtLeast(14.dp)
+
         OnyxAtmosphericBackground(
             modifier = modifier,
             topGlowIntensity = 1.0f
         ) {
+            FloatingHeaderCapsule(
+                title = stringResource(R.string.migration_header_title),
+                backButton = {
+                    CapsuleCloseButton(
+                        onClick = onClose,
+                        testTag = "migration_close_button",
+                        contentDescription = stringResource(R.string.cd_close)
+                    )
+                },
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .zIndex(20f)
+            )
+
             Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = topOffset + 72.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Column(
@@ -453,6 +576,44 @@ fun MigrationScannerScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = OnyxAccent, contentColor = OnOnyxAccent)
                     ) {
                         Text(text = stringResource(R.string.camera_permission_grant), fontFamily = ThmanyahSansFamily, color = OnOnyxAccent)
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Box(
+                        modifier = Modifier
+                            .height(48.dp)
+                            .clip(RoundedCornerShape(percent = 50))
+                            .onyxCardSurface(RoundedCornerShape(percent = 50), elevated = true)
+                            .clickable {
+                                onSystemPickerLaunched()
+                                galleryPicker.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            }
+                            .testTag("migration_gallery_button")
+                            .padding(horizontal = 20.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.PhotoLibrary, null, tint = OnyxAccent, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.scanner_gallery_cta),
+                                fontFamily = ThmanyahSansFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 14.sp,
+                                color = Label
+                            )
+                        }
+                    }
+                    scanError?.let { msg ->
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Text(
+                            text = msg,
+                            fontFamily = ThmanyahSansFamily,
+                            fontSize = 13.sp,
+                            color = SystemRed,
+                            textAlign = TextAlign.Center
+                        )
                     }
                 }
             }

@@ -31,12 +31,31 @@ class VaultFolderManager(private val context: Context) {
         return root.findFile(FOLDER_NAME)?.takeIf { it.isDirectory } ?: root.createDirectory(FOLDER_NAME)
     }
 
-    /** Writes the vault bytes; returns the human-readable path or null. */
+    /** Writes a new timestamped vault file; returns the human-readable path or null. */
     fun writeVault(bytes: ByteArray, fileName: String = OnyxVault.defaultFileName()): String? {
         val folder = onyxFolder() ?: return null
         val file = folder.createFile(OnyxVault.MIME_TYPE, fileName) ?: return null
         context.contentResolver.openOutputStream(file.uri, "w")?.use { it.write(bytes) } ?: return null
         return "$FOLDER_NAME/${file.name ?: fileName}"
+    }
+
+    /**
+     * Updates a dedicated rotating auto-backup `.ox` file inside the Onyx folder so automatic
+     * backups on account edits stay fresh without cluttering the user's folder.
+     */
+    fun writeAutoBackup(bytes: ByteArray, fileName: String = AUTO_BACKUP_FILE_NAME): String? {
+        val folder = onyxFolder() ?: return null
+        val existing = folder.findFile(fileName)?.takeIf { it.isFile }
+        if (existing != null) {
+            val truncated = runCatching {
+                context.contentResolver.openOutputStream(existing.uri, "wt")?.use { it.write(bytes) } != null
+            }.getOrDefault(false)
+            if (truncated) return "$FOLDER_NAME/${existing.name ?: fileName}"
+            existing.delete()
+        }
+        val created = folder.createFile(OnyxVault.MIME_TYPE, fileName) ?: return null
+        context.contentResolver.openOutputStream(created.uri, "w")?.use { it.write(bytes) } ?: return null
+        return "$FOLDER_NAME/${created.name ?: fileName}"
     }
 
     fun readBytes(uri: Uri): ByteArray =
@@ -45,6 +64,7 @@ class VaultFolderManager(private val context: Context) {
 
     companion object {
         const val FOLDER_NAME = "Onyx"
+        const val AUTO_BACKUP_FILE_NAME = "Onyx-AutoBackup.ox"
         private const val KEY_TREE = "tree_uri"
     }
 }

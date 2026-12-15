@@ -5,5 +5,7 @@
     <exclude domain="sharedpref" path="onyx_accounts_secure.xml" />
     <exclude domain="sharedpref" path="onyx_security.xml" />
     <exclude domain="sharedpref" path="onyx_vault.xml" />
+    <exclude domain="sharedpref" path="onyx_backup_health.xml" />
+    <exclude domain="sharedpref" path="onyx_auto_backup_secure.xml" />
     <exclude domain="sharedpref" path="__androidx_security_crypto_encrypted_prefs__.xml" />
 </full-backup-content>

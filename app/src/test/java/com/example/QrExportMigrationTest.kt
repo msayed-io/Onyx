@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.example.crypto.MigrationPayloadDecoder
@@ -182,7 +183,10 @@ class QrExportMigrationTest {
             }
         }
 
+        composeRule.onNodeWithText("Code 1 of 2").assertDoesNotExist()
         composeRule.onNodeWithTag("qr_export_cancel_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("qr_export_next_button").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("qr_export_prev_button").assertIsDisplayed().performClick()
         composeRule.onNodeWithTag("qr_export_next_button").assertIsDisplayed().performClick()
         composeRule.onNodeWithTag("qr_export_done_button").assertIsDisplayed().performClick()
         assertTrue(doneCalled)
@@ -215,5 +219,46 @@ class QrExportMigrationTest {
         composeRule.onNodeWithTag("qr_export_wipe_cancel_button").assertIsDisplayed()
         composeRule.onNodeWithTag("qr_export_wipe_confirm_button").assertIsDisplayed().performClick()
         assertTrue(wipeConfirmed)
+    }
+
+    @Test
+    fun `round trips accounts with plus slash padding Arabic labels and QR bitmap decoding`() {
+        val reader = com.google.zxing.qrcode.QRCodeReader()
+        val accounts = listOf(
+            OnyxAccount("1", "جوجل + خدمات", "user+tag/test@gmail.com", "7777777777777777", "SHA-1", 6, 30),
+            OnyxAccount("2", "مايكروسوفت", "mohamed@outlook.com", "6666666666666666", "SHA-256", 8, 30),
+            OnyxAccount("3", "GitHub?", "dev+1/2=3@github.com", "3777777777777776", "SHA-512", 6, 30),
+            OnyxAccount("4", "Discord", "a", "ZZZZZZZZZZZZZZZZ", "SHA-1", 6, 30),
+            OnyxAccount("5", "Cloudflare", "cf@example.com", "MFRGGZDFMZTWQ2LK", "SHA-1", 6, 30),
+            OnyxAccount("6", "AWS", "root@aws.amazon.com", "GEZDGNBVGY3TQOJQ", "SHA-1", 6, 30),
+            OnyxAccount("7", "Proton", "p@pm.me", "JBSWY3DPEHPK3PXP", "SHA-1", 6, 30)
+        )
+
+        var sawPlus = false
+        var sawSlash = false
+        for (trial in 1..25) {
+            val result = MigrationPayloadEncoder.encode(accounts, batchId = trial * 104729 + 7)
+            for (batch in result.batches) {
+                if (batch.uri.contains("%2B")) sawPlus = true
+                if (batch.uri.contains("%2F")) sawSlash = true
+
+                val bmp = QrCodeGenerator.generateBitmap(batch.uri, sizePx = 720)!!
+                val pixels = IntArray(bmp.width * bmp.height)
+                bmp.getPixels(pixels, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+                val source = com.google.zxing.RGBLuminanceSource(bmp.width, bmp.height, pixels)
+                val binary = com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(source))
+                val qrText = reader.decode(binary).text
+                assertEquals(batch.uri, qrText)
+
+                val decoded = try {
+                    MigrationPayloadDecoder.decode(qrText)
+                } catch (e: Exception) {
+                    throw AssertionError("Failed on trial=$trial batch=${batch.batchIndex} uri=${batch.uri}: ${e.message}", e)
+                }
+                assertEquals(batch.accounts.size, decoded.accounts.size)
+            }
+        }
+        assertTrue("Expected at least one trial to contain '+' (%2B)", sawPlus)
+        assertTrue("Expected at least one trial to contain '/' (%2F)", sawSlash)
     }
 }

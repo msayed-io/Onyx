@@ -1,12 +1,13 @@
 package com.example.ui.components
 
 import android.os.Build
+import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowForwardIos
+import androidx.compose.material.icons.automirrored.outlined.ArrowBackIos
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,12 +57,16 @@ fun onyxHeaderContentTopPadding(extra: Dp = 16.dp): Dp =
         .asPaddingValues()
         .calculateTopPadding() + 64.dp + extra
 
-/** Configures bottom sheet / dialog windows for full edge-to-edge with visible white status bar icons. */
+/**
+ * Configures bottom sheet / dialog windows for full edge-to-edge with visible white status bar icons
+ * AND enforces FLAG_SECURE so screenshots/screen-recording are blocked even while dragging a sheet.
+ */
 @Composable
 fun ConfigureEdgeToEdgeDialogWindow() {
     val view = LocalView.current
     SideEffect {
         val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isStatusBarContrastEnforced = false
@@ -76,54 +81,94 @@ fun ConfigureEdgeToEdgeDialogWindow() {
 }
 
 /**
- * Header made of a leading (start/right in RTL) capsule that carries the screen TITLE
- * together with an optional back/cancel icon, plus an optional trailing action capsule.
- * Sits cleanly below the system status bar while the background glow flows behind the bar.
+ * Apple iOS-aligned floating header:
+ * - When [backButton] is present, the back button sits on the leading edge
+ *   ([Alignment.CenterStart]: RIGHT in RTL Arabic, LEFT in LTR English) and the title pill
+ *   sits on the trailing edge ([Alignment.CenterEnd]: LEFT in RTL Arabic, RIGHT in LTR English).
+ * - When [backButton] is null (e.g. Settings / Search), the title pill sits on the leading
+ *   edge ([Alignment.CenterStart]) and any [trailingIcon] (e.g. Cancel) sits on [Alignment.CenterEnd].
  */
 @Composable
 fun FloatingHeaderCapsule(
     title: String,
+    backButton: (@Composable () -> Unit)? = null,
     leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     FloatingHeaderFrame(modifier = modifier) {
-        FloatingCapsuleSurface(modifier = Modifier.align(Alignment.CenterStart)) {
-            Row(
-                modifier = Modifier
-                    .height(48.dp)
-                    .padding(start = if (leadingIcon != null) 12.dp else 18.dp, end = 18.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (leadingIcon != null) {
-                    Box(
-                        modifier = Modifier.size(28.dp),
-                        contentAlignment = Alignment.Center
-                    ) { leadingIcon() }
-                    Spacer(modifier = Modifier.width(6.dp))
-                }
-                OnyxHorizontalText(
-                    text = title,
-                    fontFamily = ThmanyahSerifDisplayFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
-                    color = Label,
-                    minFontSize = 13.sp,
-                    modifier = Modifier.widthIn(max = 240.dp)
-                )
+        if (backButton != null) {
+            FloatingCapsuleSurface(modifier = Modifier.align(Alignment.CenterStart)) {
+                Box(contentAlignment = Alignment.Center) { backButton() }
             }
-        }
 
-        if (trailingIcon != null) {
-            FloatingCapsuleSurface(modifier = Modifier.align(Alignment.CenterEnd)) {
-                Box(contentAlignment = Alignment.Center) { trailingIcon() }
+            FloatingCapsuleSurface(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(start = 58.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .height(48.dp)
+                        .padding(start = if (leadingIcon != null) 12.dp else 18.dp, end = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (leadingIcon != null) {
+                        Box(
+                            modifier = Modifier.size(28.dp),
+                            contentAlignment = Alignment.Center
+                        ) { leadingIcon() }
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
+                    OnyxHorizontalText(
+                        text = title,
+                        fontFamily = ThmanyahSerifDisplayFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        color = Label,
+                        minFontSize = 12.sp
+                    )
+                }
+            }
+        } else {
+            FloatingCapsuleSurface(modifier = Modifier.align(Alignment.CenterStart)) {
+                Row(
+                    modifier = Modifier
+                        .height(48.dp)
+                        .padding(start = if (leadingIcon != null) 12.dp else 18.dp, end = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (leadingIcon != null) {
+                        Box(
+                            modifier = Modifier.size(28.dp),
+                            contentAlignment = Alignment.Center
+                        ) { leadingIcon() }
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
+                    OnyxHorizontalText(
+                        text = title,
+                        fontFamily = ThmanyahSerifDisplayFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        color = Label,
+                        minFontSize = 13.sp,
+                        modifier = Modifier.widthIn(max = 240.dp)
+                    )
+                }
+            }
+
+            if (trailingIcon != null) {
+                FloatingCapsuleSurface(modifier = Modifier.align(Alignment.CenterEnd)) {
+                    Box(contentAlignment = Alignment.Center) { trailingIcon() }
+                }
             }
         }
     }
 }
 
 /**
- * Unified close/back control: a perfect 48dp circle capsule with the iOS-style chevron.
+ * Unified close/back control: a perfect 48dp circle capsule with the AutoMirrored iOS back chevron
+ * (points RIGHT `>` in RTL Arabic, points LEFT `<` in LTR English).
  */
 @Composable
 fun CapsuleCloseButton(
@@ -141,10 +186,12 @@ fun CapsuleCloseButton(
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            imageVector = Icons.AutoMirrored.Outlined.ArrowForwardIos,
+            imageVector = Icons.AutoMirrored.Outlined.ArrowBackIos,
             contentDescription = resolvedDescription,
             tint = Label,
-            modifier = Modifier.size(16.dp)
+            modifier = Modifier
+                .offset(x = 3.dp)
+                .size(16.dp)
         )
     }
 }

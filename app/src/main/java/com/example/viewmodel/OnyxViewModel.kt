@@ -8,15 +8,21 @@ import android.content.Context
 import android.os.Build
 import android.os.PersistableBundle
 import android.os.SystemClock
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.R
+import com.example.crypto.CompetitorBackupImporter
 import com.example.crypto.MigrationPayloadDecoder
 import com.example.crypto.MigrationPayloadEncoder
 import com.example.crypto.TotpGenerator
 import com.example.model.OnyxAccount
+import com.example.model.TrashedAccount
 import com.example.security.SecurityPreferences
 import com.example.data.AccountsStore
+import com.example.data.ProfileStore
+import com.example.data.TrashStore
+import com.example.vault.BackupHealthTracker
 import com.example.vault.OnyxVault
 import com.example.vault.VaultFolderManager
 import android.net.Uri
@@ -47,6 +53,9 @@ sealed class OnyxScreen {
     data class EditAccount(val accountId: String) : OnyxScreen()
     object Licenses : OnyxScreen()
     object Settings : OnyxScreen()
+    object Trash : OnyxScreen()
+    data class TrashDetail(val accountId: String) : OnyxScreen()
+    object Profile : OnyxScreen()
     object BackupSync : OnyxScreen()
     object Welcome : OnyxScreen()
     object TotpExplanation : OnyxScreen()
@@ -57,10 +66,28 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
 
     private val securityPrefs = SecurityPreferences(application)
     private val accountsStore = AccountsStore(application)
+    private val trashStore = TrashStore(application)
+    private val profileStore = ProfileStore(application)
+    private val backupHealthTracker = BackupHealthTracker(application)
     val vaultFolders = VaultFolderManager(application)
 
     private val _accounts = MutableStateFlow<List<OnyxAccount>>(emptyList())
     val accounts: StateFlow<List<OnyxAccount>> = _accounts.asStateFlow()
+
+    private val _trashedAccounts = MutableStateFlow<List<TrashedAccount>>(emptyList())
+    val trashedAccounts: StateFlow<List<TrashedAccount>> = _trashedAccounts.asStateFlow()
+
+    private val _profileName = MutableStateFlow(profileStore.loadDisplayName())
+    val profileName: StateFlow<String> = _profileName.asStateFlow()
+
+    private val _profileAvatarPath = MutableStateFlow(profileStore.loadAvatarFile()?.absolutePath)
+    val profileAvatarPath: StateFlow<String?> = _profileAvatarPath.asStateFlow()
+
+    private val _profileAvatarVersion = MutableStateFlow(0)
+    val profileAvatarVersion: StateFlow<Int> = _profileAvatarVersion.asStateFlow()
+
+    private val _backupHealth = MutableStateFlow(backupHealthTracker.evaluate(emptyList()))
+    val backupHealth: StateFlow<BackupHealthTracker.Status> = _backupHealth.asStateFlow()
 
     // Start order: first launch -> onboarding; locked -> Lock; otherwise Main.
     private val _currentScreen = MutableStateFlow<OnyxScreen>(
@@ -105,18 +132,43 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
     init {
         viewModelScope.launch {
             val loaded = withContext(Dispatchers.IO) {
-                storeMutex.withLock { accountsStore.load() }
+                runCatching {
+                    storeMutex.withLock { accountsStore.load() }
+                }.onFailure {
+                    Log.e("OnyxViewModel", "Failed to load accounts from encrypted store", it)
+                }.getOrDefault(emptyList())
+            }
+            val loadedTrash = withContext(Dispatchers.IO) {
+                runCatching {
+                    storeMutex.withLock { trashStore.loadActive() }
+                }.onFailure {
+                    Log.e("OnyxViewModel", "Failed to load trashed accounts from encrypted store", it)
+                }.getOrDefault(emptyList())
             }
             if (!hasLocalAccountMutation) {
                 _accounts.value = loaded
-            } else if (loaded.isNotEmpty()) {
-                val merged = (_accounts.value + loaded).distinctBy { it.id }
-                _accounts.value = merged
-                withContext(Dispatchers.IO) {
-                    storeMutex.withLock { accountsStore.save(merged) }
+                _trashedAccounts.value = loadedTrash
+            } else {
+                if (loaded.isNotEmpty()) {
+                    val merged = (_accounts.value + loaded).distinctBy { it.id }
+                    _accounts.value = merged
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            storeMutex.withLock { accountsStore.save(merged) }
+                        }.onFailure {
+                            Log.e("OnyxViewModel", "Failed to save merged accounts", it)
+                        }
+                    }
+                }
+                if (loadedTrash.isNotEmpty() && _trashedAccounts.value.isEmpty()) {
+                    _trashedAccounts.value = loadedTrash
                 }
             }
             _isAccountsLoading.value = false
+            refreshBackupHealth()
+            if (backupHealthTracker.shouldRunScheduledBackup(_accounts.value)) {
+                runAutoBackup(force = false)
+            }
         }
         viewModelScope.launch {
             while (isActive) {
@@ -126,10 +178,34 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun refreshBackupHealth(accountsSnapshot: List<OnyxAccount> = _accounts.value) {
+        _backupHealth.value = backupHealthTracker.evaluate(accountsSnapshot)
+    }
+
     private fun persistAccountsAsync(snapshot: List<OnyxAccount>) {
+        refreshBackupHealth(snapshot)
         viewModelScope.launch(Dispatchers.IO) {
-            storeMutex.withLock {
-                accountsStore.save(snapshot)
+            runCatching {
+                storeMutex.withLock {
+                    accountsStore.save(snapshot)
+                }
+            }.onFailure {
+                Log.e("OnyxViewModel", "Failed to persist accounts", it)
+            }
+        }
+        if (snapshot.isNotEmpty() && backupHealthTracker.autoBackupEnabled) {
+            runAutoBackup(force = false)
+        }
+    }
+
+    private fun persistTrashAsync(snapshot: List<TrashedAccount>) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                storeMutex.withLock {
+                    trashStore.save(snapshot)
+                }
+            }.onFailure {
+                Log.e("OnyxViewModel", "Failed to persist trash", it)
             }
         }
     }
@@ -209,8 +285,18 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
         if (_biometricEnabled.value) backgroundedAt = SystemClock.elapsedRealtime()
     }
 
-    /** Activity.onStart: re-lock if the configured grace period has elapsed. */
+    /** Activity.onStart: re-lock if the configured grace period has elapsed, prune expired trash, and run scheduled backup if due. */
     fun onAppForegrounded() {
+        val now = System.currentTimeMillis()
+        val currentTrash = _trashedAccounts.value
+        val activeTrash = currentTrash.filterNot { it.isExpired(now) }
+        if (activeTrash.size != currentTrash.size) {
+            _trashedAccounts.value = activeTrash
+            persistTrashAsync(activeTrash)
+        }
+        if (backupHealthTracker.shouldRunScheduledBackup(_accounts.value)) {
+            runAutoBackup(force = false)
+        }
         if (systemPickerInFlight) { systemPickerInFlight = false; return }
         if (!_biometricEnabled.value || backgroundedAt < 0L) return
         val elapsed = SystemClock.elapsedRealtime() - backgroundedAt
@@ -220,15 +306,40 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // ---- Local Profile Customization -------------------------------------------------------
+
+    fun updateProfileName(name: String) {
+        val trimmed = name.trim()
+        profileStore.saveDisplayName(trimmed)
+        _profileName.value = trimmed
+    }
+
+    fun updateProfileAvatar(uri: Uri) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.IO) { profileStore.saveAvatarFromUri(uri) }
+            if (saved != null) {
+                _profileAvatarPath.value = saved.absolutePath
+                _profileAvatarVersion.value = _profileAvatarVersion.value + 1
+                showUserMessage(app.getString(R.string.profile_saved_toast))
+            } else {
+                showUserMessage(app.getString(R.string.profile_avatar_error))
+            }
+        }
+    }
+
+    fun removeProfileAvatar() {
+        profileStore.removeAvatar()
+        _profileAvatarPath.value = null
+        _profileAvatarVersion.value = _profileAvatarVersion.value + 1
+    }
+
     private var clipboardClearJob: Job? = null
 
     fun copyCode(context: Context, account: OnyxAccount) {
-        val code = TotpGenerator.generateTotpOrNull(
-            secretBase32 = account.secret,
-            timeSeconds = _currentTimeSeconds.value,
-            period = account.period,
-            digits = account.digits,
-            algorithm = account.algorithm
+        val code = TotpGenerator.generateCodeForAccountOrNull(
+            account = account,
+            timeSeconds = _currentTimeSeconds.value
         )
         if (code == null) {
             showUserMessage(getApplication<Application>().getString(R.string.error_cannot_copy_invalid_key))
@@ -260,9 +371,45 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Copies a Base32 account secret to clipboard as sensitive data and clears it after 30 s. */
+    fun copySecret(context: Context, rawSecret: String) {
+        val secret = rawSecret.trim().uppercase().replace(" ", "")
+        if (secret.isEmpty()) return
+        val app = getApplication<Application>()
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val clip = ClipData.newPlainText("Onyx Secret Key", secret).apply {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
+            }
+        }
+        clipboard.setPrimaryClip(clip)
+        showUserMessage(app.getString(R.string.detail_secret_copied_toast))
+
+        clipboardClearJob?.cancel()
+        clipboardClearJob = viewModelScope.launch {
+            delay(CLIPBOARD_TTL_MS)
+            val current = clipboard.primaryClip?.getItemAt(0)?.text?.toString()
+            if (current == secret) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) clipboard.clearPrimaryClip()
+                else clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
+            }
+        }
+    }
+
+    /** Advances RFC 4226 HOTP counter by +1 and persists encrypted accounts store. */
+    fun incrementHotpCounter(accountId: String) {
+        val target = _accounts.value.firstOrNull { it.id == accountId } ?: return
+        if (!target.isHotp) return
+        val updated = target.copy(counter = (target.counter + 1L).coerceAtLeast(0L))
+        hasLocalAccountMutation = true
+        val updatedList = _accounts.value.map { if (it.id == accountId) updated else it }
+        _accounts.value = updatedList
+        persistAccountsAsync(updatedList)
+    }
+
     /**
-     * Validates and adds an account. Returns null on success or an Arabic error message.
-     * Nothing is auto-filled: blank issuer/account or an invalid Base32 secret is rejected.
+     * Validates and adds an account. Returns null on success or an error message.
+     * Supports TOTP, HOTP (counter), and Steam Guard.
      */
     fun addAccount(
         issuer: String,
@@ -270,18 +417,38 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
         secret: String,
         algorithm: String = "SHA-1",
         digits: Int = 6,
-        period: Int = 30
+        period: Int = 30,
+        type: String = OnyxAccount.TYPE_TOTP,
+        counter: Long = 0L
     ): String? {
-        validateAccountInput(issuer, accountName, secret, algorithm, digits, period)?.let { return it }
+        val normalizedType = OnyxAccount.normalizeType(type)
+        val effectiveDigits = if (normalizedType == OnyxAccount.TYPE_STEAM) OnyxAccount.STEAM_DIGITS else digits
+        val effectiveAlgorithm = if (normalizedType == OnyxAccount.TYPE_STEAM) "SHA-1" else algorithm
+        val effectivePeriod = if (normalizedType == OnyxAccount.TYPE_TOTP) period else 30
+        val effectiveCounter = if (normalizedType == OnyxAccount.TYPE_HOTP) counter else 0L
+
+        validateAccountInput(
+            issuer = issuer,
+            accountName = accountName,
+            secret = secret,
+            algorithm = effectiveAlgorithm,
+            digits = effectiveDigits,
+            period = effectivePeriod,
+            type = normalizedType,
+            counter = effectiveCounter
+        )?.let { return it }
+
         val newAccount = OnyxAccount(
             id = "acc_${System.currentTimeMillis()}",
             issuer = issuer.trim(),
             accountName = accountName.trim(),
             secret = secret.trim().uppercase().replace(" ", ""),
-            algorithm = algorithm,
-            digits = digits,
-            period = period,
-            addedDate = todayLabel()
+            algorithm = effectiveAlgorithm,
+            digits = effectiveDigits,
+            period = effectivePeriod,
+            addedDate = todayLabel(),
+            type = normalizedType,
+            counter = effectiveCounter
         )
         hasLocalAccountMutation = true
         val updatedList = listOf(newAccount) + _accounts.value
@@ -291,7 +458,7 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
         return null
     }
 
-    /** Updates issuer/account name (and optionally the TOTP parameters) of an existing account. */
+    /** Updates issuer/account name and OTP parameters of an existing account. */
     fun updateAccount(
         accountId: String,
         issuer: String,
@@ -299,18 +466,38 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
         secret: String,
         algorithm: String,
         digits: Int,
-        period: Int
+        period: Int,
+        type: String = OnyxAccount.TYPE_TOTP,
+        counter: Long = 0L
     ): String? {
-        validateAccountInput(issuer, accountName, secret, algorithm, digits, period)?.let { return it }
+        val normalizedType = OnyxAccount.normalizeType(type)
+        val effectiveDigits = if (normalizedType == OnyxAccount.TYPE_STEAM) OnyxAccount.STEAM_DIGITS else digits
+        val effectiveAlgorithm = if (normalizedType == OnyxAccount.TYPE_STEAM) "SHA-1" else algorithm
+        val effectivePeriod = if (normalizedType == OnyxAccount.TYPE_TOTP) period else 30
+        val effectiveCounter = if (normalizedType == OnyxAccount.TYPE_HOTP) counter else 0L
+
+        validateAccountInput(
+            issuer = issuer,
+            accountName = accountName,
+            secret = secret,
+            algorithm = effectiveAlgorithm,
+            digits = effectiveDigits,
+            period = effectivePeriod,
+            type = normalizedType,
+            counter = effectiveCounter
+        )?.let { return it }
+
         val existing = _accounts.value.firstOrNull { it.id == accountId }
             ?: return getApplication<Application>().getString(R.string.error_account_not_found)
         val updated = existing.copy(
             issuer = issuer.trim(),
             accountName = accountName.trim(),
             secret = secret.trim().uppercase().replace(" ", ""),
-            algorithm = algorithm,
-            digits = digits,
-            period = period
+            algorithm = effectiveAlgorithm,
+            digits = effectiveDigits,
+            period = effectivePeriod,
+            type = normalizedType,
+            counter = effectiveCounter
         )
         hasLocalAccountMutation = true
         val updatedList = _accounts.value.map { if (it.id == accountId) updated else it }
@@ -321,17 +508,31 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun validateAccountInput(
-        issuer: String, accountName: String, secret: String, algorithm: String, digits: Int, period: Int
+        issuer: String,
+        accountName: String,
+        secret: String,
+        algorithm: String,
+        digits: Int,
+        period: Int,
+        type: String = OnyxAccount.TYPE_TOTP,
+        counter: Long = 0L
     ): String? {
         val app = getApplication<Application>()
+        val normalizedType = OnyxAccount.normalizeType(type)
+        val validDigits = if (normalizedType == OnyxAccount.TYPE_STEAM) {
+            digits == OnyxAccount.STEAM_DIGITS
+        } else {
+            digits in TotpGenerator.SUPPORTED_DIGITS
+        }
         return when {
             issuer.isBlank() -> app.getString(R.string.error_issuer_required)
             accountName.isBlank() -> app.getString(R.string.error_account_name_required)
             secret.isBlank() -> app.getString(R.string.error_secret_required)
             !TotpGenerator.isValidSecret(secret) -> app.getString(R.string.error_secret_invalid_base32)
             TotpGenerator.normalizeAlgorithm(algorithm) == null -> app.getString(R.string.error_unsupported_algorithm)
-            digits !in TotpGenerator.SUPPORTED_DIGITS -> app.getString(R.string.error_invalid_digits)
-            period <= 0 || period > 3600 -> app.getString(R.string.error_invalid_period)
+            !validDigits -> app.getString(R.string.error_invalid_digits)
+            normalizedType == OnyxAccount.TYPE_TOTP && (period <= 0 || period > 3600) -> app.getString(R.string.error_invalid_period)
+            normalizedType == OnyxAccount.TYPE_HOTP && counter < 0L -> app.getString(R.string.error_invalid_counter)
             else -> null
         }
     }
@@ -342,27 +543,71 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
         return SimpleDateFormat(pattern, locale).format(Date())
     }
 
+    /** Moves a single deleted account into the encrypted 30-day Trash instead of losing it immediately. */
     fun deleteAccount(accountId: String) {
+        val target = _accounts.value.firstOrNull { it.id == accountId } ?: return
         hasLocalAccountMutation = true
-        val updatedList = _accounts.value.filterNot { it.id == accountId }
-        _accounts.value = updatedList
-        persistAccountsAsync(updatedList)
-        if (updatedList.isEmpty()) {
-            _currentScreen.value = OnyxScreen.EmptyState
-        } else {
-            _currentScreen.value = OnyxScreen.Main
+        val now = System.currentTimeMillis()
+        val updatedActive = _accounts.value.filterNot { it.id == accountId }
+        val updatedTrash = listOf(
+            TrashedAccount(account = target, deletedAtMs = now, expiresAtMs = now + TrashedAccount.RETENTION_MS)
+        ) + _trashedAccounts.value.filterNot { it.account.id == accountId }
+
+        _accounts.value = updatedActive
+        _trashedAccounts.value = updatedTrash
+        persistAccountsAsync(updatedActive)
+        persistTrashAsync(updatedTrash)
+
+        showUserMessage(getApplication<Application>().getString(R.string.trash_moved_toast))
+        _currentScreen.value = if (updatedActive.isEmpty()) OnyxScreen.EmptyState else OnyxScreen.Main
+    }
+
+    fun restoreFromTrash(accountId: String) {
+        val trashed = _trashedAccounts.value.firstOrNull { it.account.id == accountId } ?: return
+        hasLocalAccountMutation = true
+        val updatedTrash = _trashedAccounts.value.filterNot { it.account.id == accountId }
+        val updatedActive = (listOf(trashed.account) + _accounts.value).distinctBy { it.id }
+
+        _trashedAccounts.value = updatedTrash
+        _accounts.value = updatedActive
+        persistTrashAsync(updatedTrash)
+        persistAccountsAsync(updatedActive)
+
+        showUserMessage(getApplication<Application>().getString(R.string.trash_restored_toast))
+        if (_currentScreen.value is OnyxScreen.TrashDetail) {
+            _currentScreen.value = OnyxScreen.Trash
+        }
+    }
+
+    fun deleteFromTrashPermanently(accountId: String) {
+        hasLocalAccountMutation = true
+        val updatedTrash = _trashedAccounts.value.filterNot { it.account.id == accountId }
+        _trashedAccounts.value = updatedTrash
+        persistTrashAsync(updatedTrash)
+
+        showUserMessage(getApplication<Application>().getString(R.string.trash_deleted_forever_toast))
+        if (_currentScreen.value is OnyxScreen.TrashDetail) {
+            _currentScreen.value = OnyxScreen.Trash
         }
     }
 
     fun clearAllAccounts() {
         hasLocalAccountMutation = true
         _accounts.value = emptyList()
+        _trashedAccounts.value = emptyList()
         _copiedCodeId.value = null
         _revealedCodeId.value = null
         _searchQuery.value = ""
+        backupHealthTracker.clearHistoryOnWipe()
+        refreshBackupHealth(emptyList())
         viewModelScope.launch(Dispatchers.IO) {
-            storeMutex.withLock {
-                accountsStore.wipeAll()
+            runCatching {
+                storeMutex.withLock {
+                    accountsStore.wipeAll()
+                    trashStore.wipeAll()
+                }
+            }.onFailure {
+                Log.e("OnyxViewModel", "Failed to wipe accounts store", it)
             }
         }
         _currentScreen.value = OnyxScreen.EmptyState
@@ -511,8 +756,16 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
             val (fresh, all, duplicates) = merged
             hasLocalAccountMutation = true
             _accounts.value = all
+            refreshBackupHealth(all)
             withContext(Dispatchers.IO) {
-                storeMutex.withLock { accountsStore.save(all) }
+                runCatching {
+                    storeMutex.withLock { accountsStore.save(all) }
+                }.onFailure {
+                    Log.e("OnyxViewModel", "Failed to save migrated accounts", it)
+                }
+            }
+            if (all.isNotEmpty() && backupHealthTracker.autoBackupEnabled) {
+                runAutoBackup(force = false)
             }
             val msg = buildString {
                 append(app.resources.getQuantityString(R.plurals.imported_accounts_success, fresh.size, fresh.size))
@@ -527,7 +780,7 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // ---- Vault export / import (.ox) --------------------------------------------------------
+    // ---- Vault export / import (.ox) & Auto-Backup -----------------------------------------
 
     sealed class VaultResult {
         data class Success(val message: String) : VaultResult()
@@ -541,18 +794,68 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
     /** Encrypts all accounts and writes them into the granted "Onyx" folder. */
     fun exportVault(password: CharArray) {
         val app = getApplication<Application>()
+        val snapshot = _accounts.value
         viewModelScope.launch {
             _vaultResult.value = try {
                 val path = withContext(Dispatchers.Default) {
-                    val bytes = OnyxVault.export(_accounts.value, password)
+                    val bytes = OnyxVault.export(snapshot, password)
                     withContext(Dispatchers.IO) { vaultFolders.writeVault(bytes) }
                 }
-                if (path != null) VaultResult.Success(app.getString(R.string.vault_export_success, path))
-                else VaultResult.Error(app.getString(R.string.vault_export_write_failed))
+                if (path != null) {
+                    backupHealthTracker.recordSuccessfulBackup(snapshot, path)
+                    refreshBackupHealth()
+                    VaultResult.Success(app.getString(R.string.vault_export_success, path))
+                } else {
+                    VaultResult.Error(app.getString(R.string.vault_export_write_failed))
+                }
             } catch (e: Exception) {
                 VaultResult.Error(e.message ?: app.getString(R.string.vault_export_failed))
             } finally {
                 password.fill('\u0000')
+            }
+        }
+    }
+
+    fun enableAutoBackup(password: CharArray) {
+        backupHealthTracker.enableAutoBackup(password)
+        refreshBackupHealth()
+        runAutoBackup(force = true)
+    }
+
+    fun disableAutoBackup() {
+        backupHealthTracker.disableAutoBackup()
+        refreshBackupHealth()
+    }
+
+    fun runAutoBackup(force: Boolean = false) {
+        val app = getApplication<Application>()
+        if (!backupHealthTracker.autoBackupEnabled && !force) return
+        if (vaultFolders.grantedTreeUri == null) return
+        val snapshot = _accounts.value
+        if (snapshot.isEmpty()) return
+
+        viewModelScope.launch {
+            val pwd = backupHealthTracker.getAutoBackupPassword() ?: return@launch
+            try {
+                val path = withContext(Dispatchers.Default) {
+                    val bytes = OnyxVault.export(snapshot, pwd)
+                    withContext(Dispatchers.IO) { vaultFolders.writeAutoBackup(bytes) }
+                }
+                if (path != null) {
+                    backupHealthTracker.recordSuccessfulBackup(snapshot, path)
+                    refreshBackupHealth()
+                    if (force) {
+                        _vaultResult.value = VaultResult.Success(app.getString(R.string.backup_auto_success, path))
+                    }
+                } else if (force) {
+                    _vaultResult.value = VaultResult.Error(app.getString(R.string.vault_export_write_failed))
+                }
+            } catch (e: Exception) {
+                if (force) {
+                    _vaultResult.value = VaultResult.Error(e.message ?: app.getString(R.string.vault_export_failed))
+                }
+            } finally {
+                pwd.fill('\u0000')
             }
         }
     }
@@ -568,14 +871,92 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
                 val merged = (imported + _accounts.value).distinctBy { it.id }
                 hasLocalAccountMutation = true
                 _accounts.value = merged
+                refreshBackupHealth(merged)
                 withContext(Dispatchers.IO) {
                     storeMutex.withLock { accountsStore.save(merged) }
+                }
+                if (merged.isNotEmpty() && backupHealthTracker.autoBackupEnabled) {
+                    runAutoBackup(force = false)
                 }
                 VaultResult.Success(app.resources.getQuantityString(R.plurals.imported_accounts_success, imported.size, imported.size))
             } catch (e: Exception) {
                 VaultResult.Error(e.message ?: app.getString(R.string.vault_import_failed))
             } finally {
                 password.fill('\u0000')
+            }
+        }
+    }
+
+    /** Imports unencrypted backups from Aegis (JSON), 2FAS, Ente Auth, or otpauth URI list files. */
+    fun importCompetitorBackup(uri: Uri, navigateToMainOnSuccess: Boolean = false) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val outcomeResult = try {
+                val parsed = withContext(Dispatchers.IO) {
+                    val bytes = vaultFolders.readBytes(uri)
+                    withContext(Dispatchers.Default) {
+                        CompetitorBackupImporter.parseBytes(bytes, app)
+                    }
+                }
+                val existingKeys = _accounts.value
+                    .map { "${OnyxAccount.normalizeType(it.type)}:${it.secret}" }
+                    .toHashSet()
+                val fresh = parsed.accounts
+                    .filter { "${OnyxAccount.normalizeType(it.type)}:${it.secret}" !in existingKeys }
+                    .distinctBy { "${OnyxAccount.normalizeType(it.type)}:${it.secret}" }
+                val duplicates = parsed.accounts.size - fresh.size
+
+                if (fresh.isNotEmpty()) {
+                    hasLocalAccountMutation = true
+                    val merged = (fresh + _accounts.value).distinctBy { it.id }
+                    _accounts.value = merged
+                    refreshBackupHealth(merged)
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            storeMutex.withLock { accountsStore.save(merged) }
+                        }.onFailure {
+                            Log.e("OnyxViewModel", "Failed to save imported accounts", it)
+                        }
+                    }
+                    if (backupHealthTracker.autoBackupEnabled) {
+                        runAutoBackup(force = false)
+                    }
+                }
+
+                val formatLabel = when (parsed.format) {
+                    CompetitorBackupImporter.SourceFormat.AEGIS -> app.getString(R.string.format_aegis)
+                    CompetitorBackupImporter.SourceFormat.TWO_FAS -> app.getString(R.string.format_2fas)
+                    CompetitorBackupImporter.SourceFormat.ENTE_AUTH -> app.getString(R.string.format_ente)
+                    CompetitorBackupImporter.SourceFormat.URI_LIST -> app.getString(R.string.format_uri_list)
+                }
+
+                val message = if (fresh.isEmpty()) {
+                    app.getString(R.string.competitor_import_all_duplicates, formatLabel, duplicates)
+                } else {
+                    val countLabel = app.resources.getQuantityString(R.plurals.imported_accounts_success, fresh.size, fresh.size)
+                    buildString {
+                        append(app.getString(R.string.competitor_import_success, countLabel, formatLabel))
+                        if (duplicates > 0) append(app.getString(R.string.migration_skipped_duplicates, duplicates))
+                    }
+                }
+                if (navigateToMainOnSuccess && fresh.isNotEmpty()) {
+                    showUserMessage(message)
+                    _currentScreen.value = OnyxScreen.Main
+                    null
+                } else {
+                    VaultResult.Success(message)
+                }
+            } catch (e: Exception) {
+                val msg = e.message ?: app.getString(R.string.vault_import_failed)
+                if (navigateToMainOnSuccess) {
+                    showUserMessage(msg)
+                    null
+                } else {
+                    VaultResult.Error(msg)
+                }
+            }
+            if (outcomeResult != null) {
+                _vaultResult.value = outcomeResult
             }
         }
     }
@@ -624,14 +1005,22 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
         val app = getApplication<Application>()
         hasLocalAccountMutation = true
         _accounts.value = emptyList()
+        _trashedAccounts.value = emptyList()
         _copiedCodeId.value = null
         _revealedCodeId.value = null
         _searchQuery.value = ""
         _qrExportState.value = QrExportState.Idle
         clipboardClearJob?.cancel()
+        backupHealthTracker.clearHistoryOnWipe()
+        refreshBackupHealth(emptyList())
         viewModelScope.launch(Dispatchers.IO) {
-            storeMutex.withLock {
-                accountsStore.wipeAll()
+            runCatching {
+                storeMutex.withLock {
+                    accountsStore.wipeAll()
+                    trashStore.wipeAll()
+                }
+            }.onFailure {
+                Log.e("OnyxViewModel", "Failed to wipe accounts store after export", it)
             }
         }
         showUserMessage(app.getString(R.string.qr_export_wipe_done_toast))

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,6 +37,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -61,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import com.example.R
 import com.example.crypto.MigrationPayloadEncoder
 import com.example.crypto.QrCodeGenerator
@@ -109,6 +112,7 @@ fun QrExportBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        properties = ModalBottomSheetProperties(securePolicy = SecureFlagPolicy.SecureOn),
         shape = OnyxShapes.BottomSheet,
         containerColor = SecondarySystemBackground,
         tonalElevation = 0.dp,
@@ -154,34 +158,16 @@ fun QrExportBottomSheet(
                 modifier = Modifier.padding(top = 4.dp, bottom = 16.dp)
             )
 
-            // Batch header pill + step dots when split into multiple QR codes
+            // Centered step dots + optional Previous button when split into multiple QR codes
             if (totalBatches > 1) {
-                Row(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(bottom = 12.dp)
+                        .heightIn(min = 36.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .onyxCardSurface(CircleShape, elevated = true)
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                    ) {
-                        Text(
-                            text = stringResource(
-                                R.string.qr_export_batch_badge,
-                                safeIndex + 1,
-                                totalBatches
-                            ),
-                            fontFamily = ThmanyahSansFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.sp,
-                            color = OnyxAccent
-                        )
-                    }
-
                     Row(
+                        modifier = Modifier.align(Alignment.Center),
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -200,6 +186,7 @@ fun QrExportBottomSheet(
                     if (safeIndex > 0) {
                         Row(
                             modifier = Modifier
+                                .align(Alignment.CenterStart)
                                 .clip(CircleShape)
                                 .clickable { currentIndex = (safeIndex - 1).coerceAtLeast(0) }
                                 .padding(horizontal = 10.dp, vertical = 6.dp)
@@ -221,8 +208,6 @@ fun QrExportBottomSheet(
                                 color = OnyxAccent
                             )
                         }
-                    } else {
-                        Spacer(modifier = Modifier.width(48.dp))
                     }
                 }
             }
@@ -422,7 +407,10 @@ fun PostExportActionDialog(
 ) {
     Dialog(
         onDismissRequest = onKeepAccounts,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            securePolicy = SecureFlagPolicy.SecureOn
+        )
     ) {
         ConfigureEdgeToEdgeDialogWindow()
         Column(
@@ -540,7 +528,10 @@ fun RadicalDeleteConfirmDialog(
 
     Dialog(
         onDismissRequest = onCancel,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            securePolicy = SecureFlagPolicy.SecureOn
+        )
     ) {
         ConfigureEdgeToEdgeDialogWindow()
         Column(

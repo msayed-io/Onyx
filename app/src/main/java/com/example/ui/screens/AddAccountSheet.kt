@@ -20,14 +20,17 @@ import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +64,7 @@ fun AddAccountSheet(
     onManualEntry: () -> Unit,
     onImportOther: () -> Unit,
     onImportFromApps: () -> Unit,
+    onImportBackupFile: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -68,6 +72,7 @@ fun AddAccountSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        properties = ModalBottomSheetProperties(securePolicy = SecureFlagPolicy.SecureOn),
         shape = OnyxShapes.BottomSheet,
         containerColor = SecondarySystemBackground,
         tonalElevation = 0.dp,
@@ -152,6 +157,22 @@ fun AddAccountSheet(
                     onClick = {
                         onDismiss()
                         onImportFromApps()
+                    }
+                )
+
+                HorizontalDivider(
+                    thickness = 0.5.dp,
+                    color = Separator,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+
+                SheetOptionRow(
+                    icon = Icons.Outlined.UploadFile,
+                    title = stringResource(R.string.add_option_import_file),
+                    testTag = "option_import_file",
+                    onClick = {
+                        onDismiss()
+                        onImportBackupFile()
                     }
                 )
 

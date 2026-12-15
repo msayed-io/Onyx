@@ -15,7 +15,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Autorenew
+import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Lock
@@ -24,6 +27,7 @@ import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -31,12 +35,14 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -51,25 +57,30 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.compose.ui.zIndex
 import com.example.R
 import com.example.ui.components.CapsuleCloseButton
 import com.example.ui.components.CardShape
 import com.example.ui.components.ConfigureEdgeToEdgeDialogWindow
 import com.example.ui.components.FloatingHeaderCapsule
+import com.example.ui.components.IosSwitch
 import com.example.ui.components.OnyxAtmosphericBackground
 import com.example.ui.components.OnyxHorizontalText
 import com.example.ui.components.ProgressiveTopBlurOverlay
+import com.example.ui.components.formatBackupTimestamp
 import com.example.ui.components.onyxCardSurface
 import com.example.ui.components.progressiveTopBlurContent
 import com.example.ui.theme.*
+import com.example.vault.BackupHealthTracker
 import com.example.vault.VaultFolderManager
 import com.example.viewmodel.OnyxViewModel
 
 /**
  * Backup screen — everything here is REAL:
  *  • folder: the user grants a location once; an official "Onyx" folder is created inside it.
- *  • export: AES-256-GCM encrypted ".ox" vault written into that folder.
+ *  • export: AES-256-GCM encrypted ".ox" vault written into that folder (biometric-gated).
+ *  • auto-backup: user-chosen password protected by Android Keystore updates Onyx-AutoBackup.ox.
  *  • import: system file picker -> password -> decrypt -> merge.
  */
 @Composable
@@ -86,11 +97,27 @@ fun BackupSyncScreen(
     onWipeAllAccounts: () -> Unit,
     onSystemPickerLaunched: () -> Unit,
     onBack: () -> Unit,
+    backupHealth: BackupHealthTracker.Status = BackupHealthTracker.Status(
+        level = BackupHealthTracker.HealthLevel.NO_ACCOUNTS,
+        totalAccounts = accountsCount,
+        unbackedCount = accountsCount,
+        lastBackupTimestampMs = 0L,
+        lastBackupPath = "",
+        autoBackupEnabled = false,
+        hasStoredAutoPassword = false
+    ),
+    onRequireVaultExportAuth: (onVerified: () -> Unit) -> Unit = { it() },
+    onRequireAutoBackupAuth: (onVerified: () -> Unit) -> Unit = { it() },
+    onEnableAutoBackup: (password: CharArray) -> Unit = {},
+    onDisableAutoBackup: () -> Unit = {},
+    onImportCompetitorFile: (Uri) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     var folderReady by remember { mutableStateOf(folderManager.grantedTreeUri != null) }
     var pendingAction by remember { mutableStateOf<PendingAction?>(null) }
     var showExportSheet by remember { mutableStateOf(false) }
+    var showAutoBackupSheet by remember { mutableStateOf(false) }
     var showImportSheet by remember { mutableStateOf(false) }
     var showPostExportDialog by remember { mutableStateOf(false) }
     var showRadicalDeleteDialog by remember { mutableStateOf(false) }
@@ -100,12 +127,19 @@ fun BackupSyncScreen(
         if (uri != null) {
             folderManager.persistTree(uri)
             folderReady = true
-            if (pendingAction == PendingAction.EXPORT) showExportSheet = true
+            when (pendingAction) {
+                PendingAction.EXPORT -> showExportSheet = true
+                PendingAction.AUTO_BACKUP -> showAutoBackupSheet = true
+                null -> Unit
+            }
         }
         pendingAction = null
     }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) pickedImportUri = uri
+    }
+    val competitorFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) onImportCompetitorFile(uri)
     }
 
     fun startExport() {
@@ -115,6 +149,16 @@ fun BackupSyncScreen(
             folderPicker.launch(null)
         } else {
             showExportSheet = true
+        }
+    }
+
+    fun startAutoBackupSetup() {
+        if (folderManager.grantedTreeUri == null) {
+            pendingAction = PendingAction.AUTO_BACKUP
+            onSystemPickerLaunched()
+            folderPicker.launch(null)
+        } else {
+            showAutoBackupSheet = true
         }
     }
 
@@ -158,6 +202,18 @@ fun BackupSyncScreen(
                     .padding(start = 8.dp, bottom = 16.dp)
             )
 
+            // ---- Backup Health Card ----
+            SectionHeader(stringResource(R.string.backup_section_health))
+            BackupHealthCard(
+                backupHealth = backupHealth,
+                accountsCount = accountsCount,
+                accountsCountText = accountsCountText,
+                timestampLabel = formatBackupTimestamp(context, backupHealth.lastBackupTimestampMs),
+                onBackupNow = { onRequireVaultExportAuth { startExport() } }
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+
             // ---- Folder ----
             SectionHeader(stringResource(R.string.backup_section_folder))
             Column(
@@ -197,6 +253,17 @@ fun BackupSyncScreen(
                     testTag = "backup_export_qr_btn",
                     onClick = { onStartQrExport() }
                 )
+                HorizontalDivider(thickness = 0.5.dp, color = Separator, modifier = Modifier.padding(horizontal = 16.dp))
+                ActionRow(
+                    icon = Icons.Outlined.UploadFile,
+                    title = stringResource(R.string.backup_import_apps_title),
+                    subtitle = stringResource(R.string.backup_import_apps_subtitle),
+                    testTag = "backup_import_competitor_btn",
+                    onClick = {
+                        onSystemPickerLaunched()
+                        competitorFilePicker.launch(arrayOf("*/*"))
+                    }
+                )
             }
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -213,7 +280,7 @@ fun BackupSyncScreen(
                     title = stringResource(R.string.backup_export_title),
                     subtitle = stringResource(R.string.backup_export_subtitle),
                     testTag = "backup_export_vault_btn",
-                    onClick = { startExport() }
+                    onClick = { onRequireVaultExportAuth { startExport() } }
                 )
                 HorizontalDivider(thickness = 0.5.dp, color = Separator, modifier = Modifier.padding(horizontal = 16.dp))
                 ActionRow(
@@ -223,6 +290,69 @@ fun BackupSyncScreen(
                     testTag = "backup_import_vault_btn",
                     onClick = { pickedImportUri = null; showImportSheet = true }
                 )
+                HorizontalDivider(thickness = 0.5.dp, color = Separator, modifier = Modifier.padding(horizontal = 16.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .background(
+                                    (if (backupHealth.autoBackupEnabled) SystemGreen else OnyxAccent).copy(alpha = 0.14f),
+                                    OnyxShapes.InnerBadge
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Autorenew,
+                                contentDescription = null,
+                                tint = if (backupHealth.autoBackupEnabled) SystemGreen else OnyxAccent,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            OnyxHorizontalText(
+                                text = stringResource(R.string.backup_auto_title),
+                                fontFamily = ThmanyahSansFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 16.sp,
+                                color = Label,
+                                minFontSize = 13.sp
+                            )
+                            Text(
+                                text = stringResource(
+                                    if (backupHealth.autoBackupEnabled) R.string.backup_auto_subtitle_on
+                                    else R.string.backup_auto_subtitle_off
+                                ),
+                                fontFamily = ThmanyahSerifTextFamily,
+                                fontSize = 12.sp,
+                                color = SecondaryLabel
+                            )
+                        }
+                    }
+                    IosSwitch(
+                        checked = backupHealth.autoBackupEnabled,
+                        onCheckedChange = { wanted ->
+                            if (wanted) {
+                                onRequireAutoBackupAuth { startAutoBackupSetup() }
+                            } else {
+                                onRequireAutoBackupAuth { onDisableAutoBackup() }
+                            }
+                        },
+                        testTag = "backup_auto_switch"
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -282,7 +412,7 @@ fun BackupSyncScreen(
 
         FloatingHeaderCapsule(
             title = stringResource(R.string.backup_header_title),
-            trailingIcon = { CapsuleCloseButton(onClick = onBack, testTag = "backup_back_button") },
+            backButton = { CapsuleCloseButton(onClick = onBack, testTag = "backup_back_button") },
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .zIndex(20f)
@@ -297,6 +427,17 @@ fun BackupSyncScreen(
                 requireConfirm = true,
                 onDismiss = { showExportSheet = false },
                 onConfirm = { pwd -> showExportSheet = false; onExport(pwd) }
+            )
+        }
+
+        if (showAutoBackupSheet) {
+            PasswordSheet(
+                title = stringResource(R.string.backup_auto_sheet_title),
+                subtitle = stringResource(R.string.backup_auto_sheet_subtitle),
+                confirmLabel = stringResource(R.string.backup_auto_confirm),
+                requireConfirm = true,
+                onDismiss = { showAutoBackupSheet = false },
+                onConfirm = { pwd -> showAutoBackupSheet = false; onEnableAutoBackup(pwd) }
             )
         }
 
@@ -362,11 +503,110 @@ fun BackupSyncScreen(
     }
 }
 
-private enum class PendingAction { EXPORT }
+private enum class PendingAction { EXPORT, AUTO_BACKUP }
 
 // ------------------------------------------------------------------------------------------------
-// Rows
+// Backup Health Card & Rows
 // ------------------------------------------------------------------------------------------------
+
+@Composable
+private fun BackupHealthCard(
+    backupHealth: BackupHealthTracker.Status,
+    accountsCount: Int,
+    accountsCountText: String,
+    timestampLabel: String,
+    onBackupNow: () -> Unit
+) {
+    val accentTint = when (backupHealth.level) {
+        BackupHealthTracker.HealthLevel.HEALTHY -> SystemGreen
+        BackupHealthTracker.HealthLevel.NO_ACCOUNTS -> SecondaryLabel
+        else -> SystemOrange
+    }
+    val statusIcon = when (backupHealth.level) {
+        BackupHealthTracker.HealthLevel.HEALTHY -> Icons.Outlined.CheckCircle
+        BackupHealthTracker.HealthLevel.NO_ACCOUNTS -> Icons.Outlined.Backup
+        else -> Icons.Outlined.WarningAmber
+    }
+    val titleText = when (backupHealth.level) {
+        BackupHealthTracker.HealthLevel.NO_ACCOUNTS -> stringResource(R.string.backup_health_empty_title)
+        BackupHealthTracker.HealthLevel.NEVER_BACKED_UP -> stringResource(R.string.backup_health_never_title)
+        BackupHealthTracker.HealthLevel.NEEDS_UPDATE -> stringResource(R.string.backup_health_needs_title)
+        BackupHealthTracker.HealthLevel.HEALTHY -> stringResource(R.string.backup_health_ok_title)
+    }
+    val subText = when (backupHealth.level) {
+        BackupHealthTracker.HealthLevel.NO_ACCOUNTS -> stringResource(R.string.backup_health_empty_sub)
+        BackupHealthTracker.HealthLevel.NEVER_BACKED_UP -> stringResource(R.string.backup_health_never_sub, accountsCountText)
+        BackupHealthTracker.HealthLevel.NEEDS_UPDATE -> stringResource(R.string.backup_health_needs_sub, backupHealth.unbackedCount, timestampLabel)
+        BackupHealthTracker.HealthLevel.HEALTHY -> stringResource(R.string.backup_health_ok_sub, timestampLabel)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .onyxCardSurface(CardShape)
+            .padding(16.dp)
+            .testTag("backup_health_card")
+    ) {
+        Row(verticalAlignment = Alignment.Top) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .background(accentTint.copy(alpha = 0.14f), OnyxShapes.InnerBadge),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = statusIcon,
+                    contentDescription = null,
+                    tint = accentTint,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                OnyxHorizontalText(
+                    text = titleText,
+                    fontFamily = ThmanyahSansFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp,
+                    color = Label,
+                    minFontSize = 12.sp
+                )
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(
+                    text = subText,
+                    fontFamily = ThmanyahSerifTextFamily,
+                    fontSize = 13.sp,
+                    color = SecondaryLabel,
+                    lineHeight = 19.sp
+                )
+            }
+        }
+
+        if (accountsCount > 0 && backupHealth.level != BackupHealthTracker.HealthLevel.HEALTHY) {
+            Spacer(modifier = Modifier.height(14.dp))
+            Button(
+                onClick = onBackupNow,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp)
+                    .testTag("backup_health_now_btn"),
+                shape = RoundedCornerShape(percent = 50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = OnyxAccent,
+                    contentColor = OnOnyxAccent
+                ),
+                elevation = ButtonDefaults.buttonElevation(0.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.backup_health_now_cta),
+                    fontFamily = ThmanyahSansFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp
+                )
+            }
+        }
+    }
+}
 
 @Composable
 private fun ActionRow(
@@ -428,6 +668,7 @@ private fun OnyxSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        properties = ModalBottomSheetProperties(securePolicy = SecureFlagPolicy.SecureOn),
         shape = OnyxShapes.BottomSheet,
         containerColor = SecondarySystemBackground,
         tonalElevation = 0.dp,

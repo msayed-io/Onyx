@@ -44,11 +44,21 @@ object MigrationPayloadDecoder {
         if (!text.startsWith(PREFIX, ignoreCase = true)) {
             throw DecodeException(msg("هذا ليس رمز نقل حسابات (otpauth-migration)", "Not an account transfer code (otpauth-migration)"))
         }
-        val encoded = java.net.URLDecoder.decode(text.substring(PREFIX.length), "UTF-8")
-        val bytes = try {
-            Base64.decode(encoded, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
-        } catch (e: IllegalArgumentException) {
-            try { Base64.decode(encoded, Base64.DEFAULT) } catch (e2: IllegalArgumentException) {
+        val rawParam = text.substring(PREFIX.length).substringBefore("&")
+        val encoded = java.net.URLDecoder.decode(rawParam.replace("+", "%2B"), "UTF-8")
+            .filterNot { it.isWhitespace() }
+            .replace('+', '-')
+            .replace('/', '_')
+            .trimEnd('=')
+        val isValidBase64Chars = encoded.all { ch ->
+            ch in 'A'..'Z' || ch in 'a'..'z' || ch in '0'..'9' || ch == '-' || ch == '_'
+        }
+        val bytes = if (!isValidBase64Chars) {
+            throw DecodeException(msg("بيانات الرمز تالفة (Base64 غير صالح)", "Corrupted code data (invalid Base64)"))
+        } else {
+            try {
+                Base64.decode(encoded, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+            } catch (e: IllegalArgumentException) {
                 throw DecodeException(msg("بيانات الرمز تالفة (Base64 غير صالح)", "Corrupted code data (invalid Base64)"))
             }
         }
@@ -87,7 +97,8 @@ object MigrationPayloadDecoder {
         var issuer: String = "",
         var algorithm: Int = 0,
         var digits: Int = 0,
-        var type: Int = 0
+        var type: Int = 0,
+        var counter: Long = 0L
     ) {
         fun toAccount(id: String): OnyxAccount {
             val labelIssuer = if (name.contains(":")) name.substringBefore(":").trim() else ""
@@ -95,6 +106,7 @@ object MigrationPayloadDecoder {
             val finalIssuer = issuer.ifBlank { labelIssuer }.ifBlank { labelName }
             val locale = Locale.getDefault()
             val datePattern = if (locale.language == "ar") "d MMMM yyyy" else "MMM d, yyyy"
+            val resolvedType = if (type == 1) OnyxAccount.TYPE_HOTP else OnyxAccount.TYPE_TOTP
             return OnyxAccount(
                 id = id,
                 issuer = finalIssuer,
@@ -103,12 +115,14 @@ object MigrationPayloadDecoder {
                 algorithm = when (algorithm) { 2 -> "SHA-256"; 3 -> "SHA-512"; else -> "SHA-1" },
                 digits = if (digits == 2) 8 else 6,
                 period = 30,
-                addedDate = SimpleDateFormat(datePattern, locale).format(Date())
+                addedDate = SimpleDateFormat(datePattern, locale).format(Date()),
+                type = resolvedType,
+                counter = if (resolvedType == OnyxAccount.TYPE_HOTP) counter.coerceAtLeast(0L) else 0L
             )
         }
     }
 
-    /** Returns null for entries Onyx cannot represent (HOTP, MD5, empty secret). */
+    /** Returns null only for entries Onyx cannot represent (MD5 or empty secret). Both TOTP and HOTP are supported. */
     private fun parseOtpParameters(bytes: ByteArray): OtpParams? {
         val p = OtpParams()
         ProtoReader(bytes).forEachField { field, wire, reader ->
@@ -119,11 +133,12 @@ object MigrationPayloadDecoder {
                 field == 4 && wire == ProtoReader.WIRE_VARINT -> p.algorithm = reader.readVarint().toInt()
                 field == 5 && wire == ProtoReader.WIRE_VARINT -> p.digits = reader.readVarint().toInt()
                 field == 6 && wire == ProtoReader.WIRE_VARINT -> p.type = reader.readVarint().toInt()
+                field == 7 && wire == ProtoReader.WIRE_VARINT -> p.counter = reader.readVarint()
                 else -> reader.skip(wire)
             }
         }
-        val isTotp = p.type == 2 || p.type == 0
-        if (!isTotp || p.algorithm == 4 || p.secret.isEmpty()) return null
+        val isSupportedType = p.type == 0 || p.type == 1 || p.type == 2
+        if (!isSupportedType || p.algorithm == 4 || p.secret.isEmpty()) return null
         return p
     }
 

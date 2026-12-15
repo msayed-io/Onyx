@@ -141,7 +141,7 @@ object MigrationPayloadEncoder {
             else -> 1 // SHA-1
         }
         val digitsEnum = if (account.digits == 8) 2 else 1
-        val otpTypeEnum = 2 // OTP_TYPE_TOTP
+        val otpTypeEnum = if (account.isHotp) 1 else 2 // 1 = HOTP, 2 = TOTP
 
         val out = ByteArrayOutputStream()
         // 1: bytes secret
@@ -160,6 +160,10 @@ object MigrationPayloadEncoder {
         writeVarintField(out, 5, digitsEnum.toLong())
         // 6: OtpType type
         writeVarintField(out, 6, otpTypeEnum.toLong())
+        // 7: int64 counter (HOTP)
+        if (account.isHotp) {
+            writeVarintField(out, 7, account.counter.coerceAtLeast(0L))
+        }
         return out.toByteArray()
     }
 

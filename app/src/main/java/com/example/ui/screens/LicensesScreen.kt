@@ -107,7 +107,7 @@ fun LicensesScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         )
         FloatingHeaderCapsule(
             title = stringResource(R.string.licenses_header_title),
-            trailingIcon = { CapsuleCloseButton(onClick = onBack, testTag = "licenses_back_button") },
+            backButton = { CapsuleCloseButton(onClick = onBack, testTag = "licenses_back_button") },
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .zIndex(20f)

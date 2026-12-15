@@ -57,6 +57,8 @@ object OnyxVault {
                         put("id", a.id); put("issuer", a.issuer); put("accountName", a.accountName)
                         put("secret", a.secret); put("algorithm", a.algorithm)
                         put("digits", a.digits); put("period", a.period); put("addedDate", a.addedDate)
+                        put("type", OnyxAccount.normalizeType(a.type))
+                        put("counter", a.counter.coerceAtLeast(0L))
                     })
                 }
             })
@@ -126,7 +128,9 @@ object OnyxVault {
                 algorithm = o.optString("algorithm", "SHA-1"),
                 digits = o.optInt("digits", 6),
                 period = o.optInt("period", 30),
-                addedDate = o.optString("addedDate", "")
+                addedDate = o.optString("addedDate", ""),
+                type = OnyxAccount.normalizeType(o.optString("type", OnyxAccount.TYPE_TOTP)),
+                counter = o.optLong("counter", 0L).coerceAtLeast(0L)
             )
         }
     }

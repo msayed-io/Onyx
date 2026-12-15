@@ -1,30 +1,49 @@
 package com.example.ui.screens
 
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.QrCode2
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.RestoreFromTrash
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -33,22 +52,32 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.compose.ui.zIndex
 import com.example.R
+import com.example.crypto.OtpAuthUriBuilder
+import com.example.crypto.QrCodeGenerator
 import com.example.crypto.TotpGenerator
 import com.example.model.OnyxAccount
 import com.example.ui.components.CapsuleCloseButton
 import com.example.ui.components.CardShape
+import com.example.ui.components.ConfigureEdgeToEdgeDialogWindow
 import com.example.ui.components.FloatingHeaderCapsule
 import com.example.ui.components.OnyxAtmosphericBackground
 import com.example.ui.components.OnyxCodeTimerGlow
+import com.example.ui.components.OnyxHorizontalText
 import com.example.ui.components.ProgressiveTopBlurOverlay
 import com.example.ui.components.onyxCardSurface
 import com.example.ui.components.progressiveTopBlurContent
 import com.example.ui.theme.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun CodeDetailScreen(
@@ -59,19 +88,27 @@ fun CodeDetailScreen(
     onCopy: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    onRequestRevealSecret: (onUnlocked: () -> Unit) -> Unit = { it() },
+    onCopySecret: (String) -> Unit = {},
+    onIncrementHotp: () -> Unit = {},
+    isTrashed: Boolean = false,
+    trashedDaysRemaining: Int? = null,
+    onRestoreFromTrash: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val code = TotpGenerator.generateTotpOrNull(
-        secretBase32 = account.secret,
-        timeSeconds = currentTimeSeconds,
-        period = account.period,
-        digits = account.digits,
-        algorithm = account.algorithm
-    )
+    val code = if (isTrashed) {
+        null
+    } else {
+        TotpGenerator.generateCodeForAccountOrNull(
+            account = account,
+            timeSeconds = currentTimeSeconds
+        )
+    }
     val invalidCodeLabel = stringResource(R.string.invalid_code_label)
     val formattedCode = code?.let { TotpGenerator.formatCodeWithDot(it) } ?: invalidCodeLabel
     var showDeleteConfirm by remember { mutableStateOf(false) }
-    val remainingSeconds = TotpGenerator.getRemainingSeconds(account.period, currentTimeSeconds)
+    var showSecretSheet by remember(account.id) { mutableStateOf(false) }
+    val remainingSeconds = TotpGenerator.getRemainingSeconds(account.effectivePeriod, currentTimeSeconds)
 
     val bgColor = MaterialTheme.colorScheme.background
     val scrollState = rememberScrollState()
@@ -104,44 +141,146 @@ fun CodeDetailScreen(
         ) {
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Hero Timer Area (keeps exact 220dp footprint; ring replaced by digit glow + elliptical halo)
+            // Hero Code / Status Area
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .onSizeChanged { contentAreaWidthPx = it.width.toFloat() },
                 contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier.size(220.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    val codeFontSize = if (account.digits >= 8) 38.sp else 46.sp
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally
+                if (isTrashed) {
+                    val days = (trashedDaysRemaining ?: 0).coerceAtLeast(0)
+                    val daysText = pluralStringResource(R.plurals.trash_days_remaining, days, days)
+                    Box(
+                        modifier = Modifier.size(220.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                            OnyxCodeTimerGlow(
-                                accountKey = account.id,
-                                formattedCode = formattedCode,
-                                remainingSeconds = remainingSeconds,
-                                period = account.period,
-                                fontSize = codeFontSize,
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = stringResource(R.string.detail_trashed_status_word),
+                                fontFamily = ThmanyahSerifDisplayFamily,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.sp,
-                                showHeroGlow = true,
-                                heroGlowWidthPx = contentAreaWidthPx
+                                fontSize = 42.sp,
+                                color = SecondaryLabel,
+                                modifier = Modifier.testTag("detail_trashed_status")
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .background(SystemOrange.copy(alpha = 0.14f))
+                                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.detail_trashed_days_badge, daysText),
+                                    fontFamily = ThmanyahSerifTextFamily,
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 13.sp,
+                                    color = SystemOrange,
+                                    modifier = Modifier.testTag("detail_trashed_days_badge")
+                                )
+                            }
+                        }
+                    }
+                } else if (account.isHotp) {
+                    val codeFontSize = if (account.effectiveDigits >= 8) 38.sp else 46.sp
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 220.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                OnyxCodeTimerGlow(
+                                    accountKey = "${account.id}_${account.counter}",
+                                    formattedCode = formattedCode,
+                                    remainingSeconds = 30,
+                                    period = 30,
+                                    fontSize = codeFontSize,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.sp,
+                                    showHeroGlow = true,
+                                    heroGlowWidthPx = contentAreaWidthPx
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            Text(
+                                text = "${stringResource(R.string.hotp_counter_label)} · ${stringResource(R.string.hotp_counter_value, account.counter)}",
+                                fontFamily = ThmanyahSerifTextFamily,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 14.sp,
+                                color = SecondaryLabel,
+                                modifier = Modifier.testTag("detail_hotp_counter_text")
+                            )
+
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            Button(
+                                onClick = onIncrementHotp,
+                                modifier = Modifier
+                                    .testTag("detail_hotp_next_button")
+                                    .height(48.dp),
+                                shape = RoundedCornerShape(percent = 50),
+                                contentPadding = PaddingValues(horizontal = 18.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = SecondarySystemBackground,
+                                    contentColor = OnyxAccent
+                                ),
+                                elevation = ButtonDefaults.buttonElevation(0.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Refresh,
+                                    contentDescription = stringResource(R.string.cd_hotp_next),
+                                    modifier = Modifier.size(18.dp),
+                                    tint = OnyxAccent
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(R.string.hotp_next_code_cta),
+                                    fontFamily = ThmanyahSansFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 14.sp,
+                                    color = OnyxAccent
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier.size(220.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val codeFontSize = if (account.effectiveDigits >= 8) 38.sp else 46.sp
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                OnyxCodeTimerGlow(
+                                    accountKey = account.id,
+                                    formattedCode = formattedCode,
+                                    remainingSeconds = remainingSeconds,
+                                    period = account.effectivePeriod,
+                                    fontSize = codeFontSize,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.sp,
+                                    showHeroGlow = true,
+                                    heroGlowWidthPx = contentAreaWidthPx
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            Text(
+                                text = pluralStringResource(R.plurals.seconds_value, remainingSeconds, remainingSeconds),
+                                fontFamily = ThmanyahSerifTextFamily,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 14.sp,
+                                color = SecondaryLabel
                             )
                         }
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        Text(
-                            text = pluralStringResource(R.plurals.seconds_value, remainingSeconds, remainingSeconds),
-                            fontFamily = ThmanyahSerifTextFamily,
-                            fontWeight = FontWeight.Normal,
-                            fontSize = 14.sp,
-                            color = SecondaryLabel
-                        )
                     }
                 }
             }
@@ -172,20 +311,22 @@ fun CodeDetailScreen(
                 Spacer(modifier = Modifier.width(12.dp))
 
                 Column {
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        Text(
-                            text = account.issuer,
-                            fontFamily = ThmanyahSansFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 17.sp,
-                            color = Label
-                        )
+                    Text(
+                        text = account.issuer,
+                        fontFamily = ThmanyahSansFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 17.sp,
+                        color = Label,
+                        style = TextStyle(textDirection = TextDirection.ContentOrLtr)
+                    )
+                    if (account.accountName.isNotBlank()) {
                         Text(
                             text = account.accountName,
                             fontFamily = ThmanyahSerifTextFamily,
                             fontWeight = FontWeight.Normal,
                             fontSize = 13.sp,
-                            color = SecondaryLabel
+                            color = SecondaryLabel,
+                            style = TextStyle(textDirection = TextDirection.ContentOrLtr)
                         )
                     }
                 }
@@ -193,64 +334,175 @@ fun CodeDetailScreen(
 
             Spacer(modifier = Modifier.height(28.dp))
 
-            // Action Buttons
-            Button(
-                onClick = onCopy,
-                modifier = Modifier
-                    .testTag("detail_copy_button")
-                    .fillMaxWidth()
-                    .height(48.dp),
-                shape = RoundedCornerShape(percent = 50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = OnyxAccent,
-                    contentColor = OnOnyxAccent
-                ),
-                elevation = ButtonDefaults.buttonElevation(0.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = if (isCopied) Icons.Outlined.Check else Icons.Outlined.ContentCopy,
-                        contentDescription = null,
-                        modifier = Modifier.size(19.dp),
-                        tint = OnOnyxAccent
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(if (isCopied) R.string.detail_copied else R.string.detail_copy_code),
-                        fontFamily = ThmanyahSansFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 17.sp,
-                        color = OnOnyxAccent,
-                        maxLines = 1,
-                        softWrap = false
-                    )
+            if (isTrashed) {
+                // Trashed mode: Restore + biometric-gated QR only (Edit button completely removed)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Button(
+                        onClick = onRestoreFromTrash,
+                        modifier = Modifier
+                            .testTag("detail_restore_button")
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(percent = 50),
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = OnyxAccent,
+                            contentColor = OnOnyxAccent
+                        ),
+                        elevation = ButtonDefaults.buttonElevation(0.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.RestoreFromTrash,
+                            contentDescription = stringResource(R.string.detail_trashed_restore_cta),
+                            modifier = Modifier.size(18.dp),
+                            tint = OnOnyxAccent
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        OnyxHorizontalText(
+                            text = stringResource(R.string.detail_trashed_restore_cta),
+                            fontFamily = ThmanyahSansFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 15.sp,
+                            minFontSize = 12.sp,
+                            color = OnOnyxAccent
+                        )
+                    }
+
+                    Button(
+                        onClick = { onRequestRevealSecret { showSecretSheet = true } },
+                        modifier = Modifier
+                            .testTag("detail_show_secret_qr_button")
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(percent = 50),
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = SecondarySystemBackground,
+                            contentColor = Label
+                        ),
+                        elevation = ButtonDefaults.buttonElevation(0.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.QrCode2,
+                            contentDescription = stringResource(R.string.detail_show_secret_qr),
+                            modifier = Modifier.size(18.dp),
+                            tint = Label
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        OnyxHorizontalText(
+                            text = stringResource(R.string.detail_qr_short),
+                            fontFamily = ThmanyahSansFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 15.sp,
+                            minFontSize = 12.sp,
+                            color = Label
+                        )
+                    }
                 }
-            }
+            } else {
+                // Active account mode: Compact horizontal capsule action row: Copy · Edit · QR
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Button(
+                        onClick = onCopy,
+                        modifier = Modifier
+                            .testTag("detail_copy_button")
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(percent = 50),
+                        contentPadding = PaddingValues(horizontal = 10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = OnyxAccent,
+                            contentColor = OnOnyxAccent
+                        ),
+                        elevation = ButtonDefaults.buttonElevation(0.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isCopied) Icons.Outlined.Check else Icons.Outlined.ContentCopy,
+                            contentDescription = stringResource(if (isCopied) R.string.detail_copied else R.string.detail_copy_code),
+                            modifier = Modifier.size(17.dp),
+                            tint = OnOnyxAccent
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        OnyxHorizontalText(
+                            text = stringResource(if (isCopied) R.string.detail_copied_short else R.string.detail_copy_short),
+                            fontFamily = ThmanyahSansFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 15.sp,
+                            minFontSize = 11.sp,
+                            color = OnOnyxAccent
+                        )
+                    }
 
-            Spacer(modifier = Modifier.height(10.dp))
+                    Button(
+                        onClick = onEdit,
+                        modifier = Modifier
+                            .testTag("detail_secondary_edit_button")
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(percent = 50),
+                        contentPadding = PaddingValues(horizontal = 10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = SecondarySystemBackground,
+                            contentColor = Label
+                        ),
+                        elevation = ButtonDefaults.buttonElevation(0.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Edit,
+                            contentDescription = stringResource(R.string.detail_edit),
+                            modifier = Modifier.size(17.dp),
+                            tint = Label
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        OnyxHorizontalText(
+                            text = stringResource(R.string.detail_edit),
+                            fontFamily = ThmanyahSansFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 15.sp,
+                            minFontSize = 11.sp,
+                            color = Label
+                        )
+                    }
 
-            Button(
-                onClick = onEdit,
-                modifier = Modifier
-                    .testTag("detail_secondary_edit_button")
-                    .fillMaxWidth()
-                    .height(48.dp),
-                shape = RoundedCornerShape(percent = 50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = SecondarySystemBackground,
-                    contentColor = Label
-                ),
-                elevation = ButtonDefaults.buttonElevation(0.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.detail_edit),
-                    fontFamily = ThmanyahSansFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 17.sp,
-                    color = Label,
-                    maxLines = 1,
-                    softWrap = false
-                )
+                    Button(
+                        onClick = { onRequestRevealSecret { showSecretSheet = true } },
+                        modifier = Modifier
+                            .testTag("detail_show_secret_qr_button")
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(percent = 50),
+                        contentPadding = PaddingValues(horizontal = 10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = SecondarySystemBackground,
+                            contentColor = Label
+                        ),
+                        elevation = ButtonDefaults.buttonElevation(0.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.QrCode2,
+                            contentDescription = stringResource(R.string.detail_show_secret_qr),
+                            modifier = Modifier.size(17.dp),
+                            tint = Label
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        OnyxHorizontalText(
+                            text = stringResource(R.string.detail_qr_short),
+                            fontFamily = ThmanyahSansFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 15.sp,
+                            minFontSize = 11.sp,
+                            color = Label
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(32.dp))
@@ -271,56 +523,90 @@ fun CodeDetailScreen(
                         .fillMaxWidth()
                         .onyxCardSurface(CardShape)
                 ) {
-                    DetailRow(label = stringResource(R.string.detail_row_type), value = "TOTP · ${account.algorithm}", isCode = true)
+                    val typeValue = when {
+                        account.isSteam -> "${stringResource(R.string.type_steam)} · SHA-1"
+                        account.isHotp -> "${stringResource(R.string.type_hotp)} · ${account.algorithm}"
+                        else -> "TOTP · ${account.algorithm}"
+                    }
+                    DetailRow(label = stringResource(R.string.detail_row_type), value = typeValue, isCode = true)
                     HorizontalDivider(thickness = 0.5.dp, color = Separator, modifier = Modifier.padding(horizontal = 16.dp))
-                    DetailRow(label = stringResource(R.string.detail_row_digits), value = "${account.digits}", isCode = true)
+
+                    val digitsValue = if (account.isSteam) {
+                        stringResource(R.string.detail_steam_digits_value)
+                    } else {
+                        "${account.digits}"
+                    }
+                    DetailRow(label = stringResource(R.string.detail_row_digits), value = digitsValue, isCode = !account.isSteam)
                     HorizontalDivider(thickness = 0.5.dp, color = Separator, modifier = Modifier.padding(horizontal = 16.dp))
-                    DetailRow(
-                        label = stringResource(R.string.detail_row_period),
-                        value = pluralStringResource(R.plurals.seconds_value, account.period, account.period),
-                        isCode = false
-                    )
+
+                    if (account.isHotp) {
+                        DetailRow(
+                            label = stringResource(R.string.hotp_counter_label),
+                            value = stringResource(R.string.hotp_counter_value, account.counter),
+                            isCode = true
+                        )
+                    } else {
+                        val effectivePeriod = account.effectivePeriod
+                        DetailRow(
+                            label = stringResource(R.string.detail_row_period),
+                            value = pluralStringResource(R.plurals.seconds_value, effectivePeriod, effectivePeriod),
+                            isCode = false
+                        )
+                    }
                     HorizontalDivider(thickness = 0.5.dp, color = Separator, modifier = Modifier.padding(horizontal = 16.dp))
                     DetailRow(label = stringResource(R.string.detail_row_added), value = account.addedDate.ifBlank { "—" }, isCode = false)
+
+                    if (isTrashed) {
+                        HorizontalDivider(thickness = 0.5.dp, color = Separator, modifier = Modifier.padding(horizontal = 16.dp))
+                        DetailRow(
+                            label = stringResource(R.string.detail_trashed_row_status),
+                            value = stringResource(R.string.detail_trashed_row_status_value),
+                            isCode = false
+                        )
+                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            if (!isTrashed) {
+                Spacer(modifier = Modifier.height(20.dp))
 
-            // Destructive action — real deletion with confirmation.
-            Button(
-                onClick = { showDeleteConfirm = true },
-                modifier = Modifier
-                    .testTag("detail_delete_button")
-                    .fillMaxWidth()
-                    .height(48.dp),
-                shape = RoundedCornerShape(percent = 50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = SystemRed.copy(alpha = 0.14f),
-                    contentColor = SystemRed
-                ),
-                elevation = ButtonDefaults.buttonElevation(0.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.detail_delete_account),
-                    fontFamily = ThmanyahSansFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 17.sp,
-                    color = SystemRed,
-                    maxLines = 1,
-                    softWrap = false
-                )
+                // Destructive action — moves account to 30-day Trash with confirmation.
+                Button(
+                    onClick = { showDeleteConfirm = true },
+                    modifier = Modifier
+                        .testTag("detail_delete_button")
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    shape = RoundedCornerShape(percent = 50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = SystemRed.copy(alpha = 0.14f),
+                        contentColor = SystemRed
+                    ),
+                    elevation = ButtonDefaults.buttonElevation(0.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.detail_delete_account),
+                        fontFamily = ThmanyahSansFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 17.sp,
+                        color = SystemRed,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(32.dp))
         }
 
-        if (showDeleteConfirm) {
+        if (showDeleteConfirm && !isTrashed) {
             AlertDialog(
                 onDismissRequest = { showDeleteConfirm = false },
+                properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
                 containerColor = SecondarySystemBackground,
                 shape = CardShape,
                 title = {
+                    ConfigureEdgeToEdgeDialogWindow()
                     Text(
                         text = stringResource(R.string.detail_delete_confirm_title, account.issuer),
                         fontFamily = ThmanyahSerifDisplayFamily,
@@ -348,6 +634,14 @@ fun CodeDetailScreen(
             )
         }
 
+        if (showSecretSheet) {
+            SingleAccountSecretBottomSheet(
+                account = account,
+                onCopySecret = { onCopySecret(account.secret) },
+                onDismiss = { showSecretSheet = false }
+            )
+        }
+
         ProgressiveTopBlurOverlay(
             backgroundColor = bgColor,
             topOffset = topOffset,
@@ -360,13 +654,229 @@ fun CodeDetailScreen(
         // Floating Top Header Capsule
         FloatingHeaderCapsule(
             title = stringResource(R.string.detail_header_title),
-            trailingIcon = {
+            backButton = {
                 CapsuleCloseButton(onClick = onBack, testTag = "detail_back_button")
             },
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .zIndex(20f)
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SingleAccountSecretBottomSheet(
+    account: OnyxAccount,
+    onCopySecret: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val otpAuthUri = remember(account) { OtpAuthUriBuilder.build(account) }
+    val qrBitmap by produceState<Bitmap?>(initialValue = null, key1 = otpAuthUri) {
+        value = withContext(Dispatchers.Default) {
+            QrCodeGenerator.generateBitmap(otpAuthUri, sizePx = 720)
+        }
+    }
+    val formattedSecret = remember(account.secret) {
+        account.secret.trim().uppercase().replace(" ", "").chunked(4).joinToString(" ")
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        properties = ModalBottomSheetProperties(securePolicy = SecureFlagPolicy.SecureOn),
+        shape = OnyxShapes.BottomSheet,
+        containerColor = SecondarySystemBackground,
+        tonalElevation = 0.dp,
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(top = 12.dp, bottom = 4.dp)
+                    .width(36.dp)
+                    .height(5.dp)
+                    .background(SecondaryLabel, CircleShape)
+            )
+        }
+    ) {
+        ConfigureEdgeToEdgeDialogWindow()
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 8.dp)
+        ) {
+            OnyxHorizontalText(
+                text = stringResource(R.string.detail_secret_sheet_title),
+                fontFamily = ThmanyahSerifDisplayFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 22.sp,
+                color = Label,
+                minFontSize = 17.sp
+            )
+            Text(
+                text = stringResource(R.string.detail_secret_sheet_subtitle),
+                fontFamily = ThmanyahSerifTextFamily,
+                fontSize = 14.sp,
+                color = SecondaryLabel,
+                modifier = Modifier.padding(top = 4.dp, bottom = 16.dp)
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onyxCardSurface(CardShape, elevated = true)
+                    .padding(18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(212.dp)
+                        .clip(AppleContinuousRoundedShape(20.dp))
+                        .background(Color.White)
+                        .padding(12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val bmp = qrBitmap
+                    if (bmp != null) {
+                        Image(
+                            bitmap = bmp.asImageBitmap(),
+                            contentDescription = "${account.issuer} QR",
+                            contentScale = ContentScale.Fit,
+                            filterQuality = FilterQuality.None,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .testTag("detail_secret_qr_image")
+                        )
+                    } else {
+                        CircularProgressIndicator(
+                            color = OnyxAccent,
+                            strokeWidth = 2.5.dp,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Text(
+                        text = "${account.issuer} · ${account.accountName}",
+                        fontFamily = ThmanyahSansFamily,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 13.sp,
+                        color = SecondaryLabel,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onyxCardSurface(CardShape, elevated = true)
+                    .padding(16.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.detail_secret_key_label),
+                    fontFamily = ThmanyahSerifTextFamily,
+                    fontSize = 12.sp,
+                    color = SecondaryLabel
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Text(
+                        text = formattedSecret,
+                        fontFamily = ThmanyahSansFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp,
+                        color = Label,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        modifier = Modifier.testTag("detail_secret_key_text")
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Lock,
+                    contentDescription = null,
+                    tint = OnyxAccent,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.detail_secret_security_note),
+                    fontFamily = ThmanyahSerifTextFamily,
+                    fontSize = 12.sp,
+                    color = TertiaryLabel
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Button(
+                onClick = onCopySecret,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("detail_copy_secret_button"),
+                shape = RoundedCornerShape(percent = 50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = OnyxAccent,
+                    contentColor = OnOnyxAccent
+                ),
+                elevation = ButtonDefaults.buttonElevation(0.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.ContentCopy,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = OnOnyxAccent
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.detail_copy_secret),
+                    fontFamily = ThmanyahSansFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 16.sp
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("detail_secret_close_button"),
+                shape = RoundedCornerShape(percent = 50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = TertiarySystemBackground,
+                    contentColor = Label
+                ),
+                elevation = ButtonDefaults.buttonElevation(0.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.action_ok),
+                    fontFamily = ThmanyahSansFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 16.sp,
+                    color = Label
+                )
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+        }
     }
 }
 

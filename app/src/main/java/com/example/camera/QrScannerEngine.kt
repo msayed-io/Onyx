@@ -16,6 +16,7 @@ import java.util.concurrent.TimeUnit
 class QrScannerEngine(
     private val lifecycleOwner: LifecycleOwner,
     private val previewView: PreviewView,
+    private val onFlashAvailabilityChanged: (Boolean) -> Unit = {},
     private val onQrScanned: (String) -> Unit
 ) {
     private val cameraExecutor: ExecutorService = Executors.newSingleThreadExecutor()
@@ -70,6 +71,7 @@ class QrScannerEngine(
                     imageAnalysis
                 )
                 isBound = true
+                onFlashAvailabilityChanged(activeCamera?.cameraInfo?.hasFlashUnit() == true)
 
                 // Center Continuous Auto-Focus and Auto-Exposure
                 try {
@@ -97,7 +99,15 @@ class QrScannerEngine(
         analyzer?.resetScan()
     }
 
+    fun setTorchEnabled(enabled: Boolean) {
+        val cam = activeCamera ?: return
+        if (cam.cameraInfo.hasFlashUnit()) {
+            cam.cameraControl.enableTorch(enabled)
+        }
+    }
+
     fun shutdown() {
+        setTorchEnabled(false)
         try {
             cameraProvider?.unbindAll()
         } catch (e: Exception) {

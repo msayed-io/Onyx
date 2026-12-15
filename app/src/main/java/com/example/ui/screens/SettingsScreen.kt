@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Info
@@ -24,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -38,6 +40,7 @@ import com.example.ui.components.IosSwitch
 import com.example.ui.components.OnyxAtmosphericBackground
 import com.example.ui.components.OnyxEmblem
 import com.example.ui.components.OnyxHorizontalText
+import com.example.ui.components.OnyxProfileAvatar
 import com.example.ui.components.ProgressiveTopBlurOverlay
 import com.example.ui.components.onyxCardSurface
 import com.example.ui.components.progressiveTopBlurContent
@@ -48,10 +51,17 @@ fun SettingsScreen(
     biometricEnabled: Boolean,
     autoLockOption: String,
     hideCodesWhenLocked: Boolean,
+    profileName: String = "",
+    profileAvatarPath: String? = null,
+    profileAvatarVersion: Int = 0,
+    unbackedChangesCount: Int = 0,
+    trashedCount: Int = 0,
     onToggleBiometric: (Boolean) -> Unit,
     onAutoLockChange: (String) -> Unit,
     onToggleHideCodes: (Boolean) -> Unit,
+    onOpenProfile: () -> Unit = {},
     onNavigateToBackupSync: () -> Unit,
+    onOpenTrash: () -> Unit = {},
     onOpenWelcome: () -> Unit,
     onOpenTotpMath: () -> Unit,
     onOpenLicenses: () -> Unit,
@@ -91,34 +101,33 @@ fun SettingsScreen(
                 .verticalScroll(scrollState)
                 .padding(top = topOffset + 88.dp, bottom = 120.dp, start = 16.dp, end = 16.dp)
         ) {
-            // Profile Banner Card
+            val defaultProfileName = stringResource(R.string.settings_profile_default_name)
+            val resolvedProfileName = profileName.trim().ifBlank { defaultProfileName }
+
+            // Profile Banner Card -> opens Profile & Security Dashboard
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .onyxCardSurface(CardShape)
-                    .padding(16.dp),
+                    .clickable { onOpenProfile() }
+                    .padding(16.dp)
+                    .testTag("settings_profile_card"),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(54.dp)
-                        .background(TertiarySystemBackground, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = stringResource(R.string.settings_profile_badge),
-                        fontFamily = ThmanyahSerifDisplayFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 24.sp,
-                        color = Label
-                    )
-                }
+                OnyxProfileAvatar(
+                    displayName = resolvedProfileName,
+                    defaultName = defaultProfileName,
+                    avatarPath = profileAvatarPath,
+                    avatarVersion = profileAvatarVersion,
+                    size = 54.dp,
+                    badgeFontSize = 24.sp
+                )
 
                 Spacer(modifier = Modifier.width(14.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = stringResource(R.string.settings_profile_name),
+                        text = resolvedProfileName,
                         fontFamily = ThmanyahSerifDisplayFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp,
@@ -131,12 +140,15 @@ fun SettingsScreen(
                         Icon(
                             imageVector = Icons.Outlined.VerifiedUser,
                             contentDescription = null,
-                            tint = OnyxAccent,
+                            tint = if (biometricEnabled) SystemGreen else OnyxAccent,
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         OnyxHorizontalText(
-                            text = stringResource(R.string.settings_profile_status),
+                            text = stringResource(
+                                if (biometricEnabled) R.string.settings_profile_status_protected
+                                else R.string.settings_profile_status_local
+                            ),
                             fontFamily = ThmanyahSerifTextFamily,
                             fontWeight = FontWeight.Normal,
                             fontSize = 12.sp,
@@ -286,7 +298,18 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             OnyxHorizontalText(text = stringResource(R.string.settings_vault_title), fontFamily = ThmanyahSansFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = Label, minFontSize = 12.sp)
-                            OnyxHorizontalText(text = stringResource(R.string.settings_vault_subtitle), fontFamily = ThmanyahSerifTextFamily, fontWeight = FontWeight.Normal, fontSize = 11.sp, color = SecondaryLabel, minFontSize = 10.sp)
+                            OnyxHorizontalText(
+                                text = if (unbackedChangesCount > 0) {
+                                    stringResource(R.string.settings_vault_needs_backup, unbackedChangesCount)
+                                } else {
+                                    stringResource(R.string.settings_vault_subtitle)
+                                },
+                                fontFamily = ThmanyahSerifTextFamily,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 11.sp,
+                                color = if (unbackedChangesCount > 0) SystemOrange else SecondaryLabel,
+                                minFontSize = 10.sp
+                            )
                         }
                     }
                     Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = TertiaryLabel, modifier = Modifier.size(18.dp))
@@ -302,6 +325,68 @@ fun SettingsScreen(
                 lineHeight = 17.sp,
                 modifier = Modifier.padding(horizontal = 8.dp)
             )
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Section: Deleted Accounts (30-Day Trash)
+            SectionHeader(stringResource(R.string.settings_section_trash))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onyxCardSurface(CardShape)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .testTag("settings_trash_row")
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .clickable { onOpenTrash() }
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.DeleteOutline,
+                            contentDescription = null,
+                            tint = if (trashedCount > 0) SystemOrange else Label,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            OnyxHorizontalText(
+                                text = stringResource(R.string.settings_trash_title),
+                                fontFamily = ThmanyahSansFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp,
+                                color = Label,
+                                minFontSize = 12.sp
+                            )
+                            OnyxHorizontalText(
+                                text = if (trashedCount > 0) {
+                                    stringResource(
+                                        R.string.settings_trash_subtitle_count,
+                                        pluralStringResource(R.plurals.accounts_count, trashedCount, trashedCount)
+                                    )
+                                } else {
+                                    stringResource(R.string.settings_trash_subtitle_empty)
+                                },
+                                fontFamily = ThmanyahSerifTextFamily,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 11.sp,
+                                color = if (trashedCount > 0) SystemOrange else SecondaryLabel,
+                                minFontSize = 10.sp
+                            )
+                        }
+                    }
+                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = TertiaryLabel, modifier = Modifier.size(18.dp))
+                }
+            }
 
             Spacer(modifier = Modifier.height(20.dp))
 

@@ -18,6 +18,13 @@
     <!-- TOTP & Common Labels -->
     <string name="copied_toast">Copied</string>
     <string name="invalid_code_label">Invalid code</string>
+    <string name="type_totp">TOTP</string>
+    <string name="type_hotp">HOTP</string>
+    <string name="type_steam">Steam Guard</string>
+    <string name="hotp_counter_label">Counter</string>
+    <string name="hotp_counter_value">#%1$d</string>
+    <string name="hotp_next_code_cta">Next Code (+1)</string>
+    <string name="cd_hotp_next">Generate next HOTP code</string>
     <plurals name="seconds_remaining_a11y">
         <item quantity="one">%d second remaining</item>
         <item quantity="other">%d seconds remaining</item>
@@ -34,7 +41,9 @@
         <item quantity="one">1 account</item>
         <item quantity="other">%d accounts</item>
     </plurals>
-    <string name="main_sync_status">%1$s · Synced 2 minutes ago</string>
+    <string name="main_sync_status">%1$s · Stored encrypted on device</string>
+    <string name="main_status_backed_up">%1$s · Backed up %2$s</string>
+    <string name="main_status_needs_backup">%1$s · Backup needed</string>
     <string name="main_empty_hint">No accounts saved. Tap + to add your first account.</string>
     <string name="cd_search_codes">Search codes</string>
     <string name="cd_add_account">Add new account</string>
@@ -50,22 +59,45 @@
     <string name="add_sheet_subtitle">Choose how to add your code</string>
     <string name="add_option_scan_qr">Scan QR Code</string>
     <string name="add_option_manual_entry">Manual Entry</string>
-    <string name="add_option_import_apps">Import from Other Apps</string>
+    <string name="add_option_import_apps">Import via QR (Google / Onyx)</string>
+    <string name="add_option_import_file">Import File (Aegis · 2FAS · Ente · URI)</string>
     <string name="add_option_import_vault">Import Onyx Vault (.ox)</string>
 
     <!-- Code Detail Screen -->
     <string name="detail_header_title">Code</string>
     <string name="detail_copy_code">Copy Code</string>
     <string name="detail_copied">Copied</string>
+    <string name="detail_copy_short">Copy</string>
+    <string name="detail_copied_short">Copied</string>
     <string name="detail_edit">Edit</string>
+    <string name="detail_qr_short">QR</string>
     <string name="detail_section_title">Details</string>
     <string name="detail_row_type">Type</string>
     <string name="detail_row_digits">Digits</string>
     <string name="detail_row_period">Period</string>
     <string name="detail_row_added">Added</string>
     <string name="detail_delete_account">Delete Account</string>
-    <string name="detail_delete_confirm_title">Delete %1$s?</string>
-    <string name="detail_delete_confirm_message">This account will be permanently removed from Onyx. Make sure you have a backup or another way to sign in before continuing.</string>
+    <string name="detail_show_secret_qr">Show Secret &amp; QR Code</string>
+    <string name="detail_secret_sheet_title">Secret Key &amp; QR</string>
+    <string name="detail_secret_sheet_subtitle">Scan this code to transfer this single account, or copy its Base32 key</string>
+    <string name="detail_secret_key_label">Secret Key (Base32)</string>
+    <string name="detail_copy_secret">Copy Secret Key</string>
+    <string name="detail_secret_copied_toast">Secret key copied (clears in 30s)</string>
+    <string name="detail_secret_security_note">Keep this QR code and secret key private. Anyone who sees them can generate your codes.</string>
+    <string name="detail_biometric_reveal_title">Reveal Secret Key</string>
+    <string name="detail_biometric_reveal_subtitle">Verify your identity to view this account\'s secret key and QR code</string>
+    <string name="detail_biometric_edit_title">Edit Account</string>
+    <string name="detail_biometric_edit_subtitle">Verify your identity before editing this account</string>
+    <string name="detail_biometric_delete_title">Delete Account</string>
+    <string name="detail_biometric_delete_subtitle">Verify your identity to permanently delete %1$s</string>
+    <string name="detail_delete_confirm_title">Move %1$s to Trash?</string>
+    <string name="detail_delete_confirm_message">This account will be moved to Trash and kept encrypted for 30 days before permanent deletion.</string>
+    <string name="detail_steam_digits_value">5 characters</string>
+    <string name="detail_trashed_status_word">Deleted</string>
+    <string name="detail_trashed_days_badge">In Trash · %1$s</string>
+    <string name="detail_trashed_row_status">Status</string>
+    <string name="detail_trashed_row_status_value">Suspended in Trash</string>
+    <string name="detail_trashed_restore_cta">Restore</string>
 
     <!-- Search Screen -->
     <string name="search_header_title">Search</string>
@@ -100,6 +132,10 @@
     <!-- QR & Migration Scanners -->
     <string name="scanner_header_title">Scan QR Code</string>
     <string name="scanner_manual_entry_cta">Enter manually instead</string>
+    <string name="scanner_gallery_cta">Scan from Image</string>
+    <string name="scanner_flash_on">Turn off flash</string>
+    <string name="scanner_flash_off">Turn on flash</string>
+    <string name="scanner_gallery_no_qr">No QR code was found in the selected image.</string>
     <string name="scanner_parse_error">Couldn\'t read the code</string>
     <string name="camera_permission_title">Camera access is required to scan QR codes</string>
     <string name="camera_permission_subtitle">Please allow camera access to scan codes securely on your device</string>
@@ -121,9 +157,9 @@
 
     <!-- Settings Screen -->
     <string name="settings_header_title">Settings</string>
-    <string name="settings_profile_badge">M</string>
-    <string name="settings_profile_name">Mohamed</string>
-    <string name="settings_profile_status">Onyx for Android · Biometric protection active</string>
+    <string name="settings_profile_default_name">Onyx User</string>
+    <string name="settings_profile_status_protected">Onyx for Android · Biometric lock active</string>
+    <string name="settings_profile_status_local">Onyx for Android · Encrypted local storage</string>
     <string name="settings_section_security">Security &amp; Privacy</string>
     <string name="settings_biometric_title">Biometric Lock</string>
     <string name="settings_biometric_subtitle">Android fingerprint &amp; face unlock</string>
@@ -134,13 +170,54 @@
     <string name="settings_section_backup">Sync &amp; Backup</string>
     <string name="settings_vault_title">Encrypted Onyx Vault</string>
     <string name="settings_vault_subtitle">Local .ox files with AES-256 encryption</string>
+    <string name="settings_vault_needs_backup">Backup attention needed · %d pending</string>
     <string name="settings_backup_footer">Accounts are encrypted on-device via Android Keystore, and .ox files are encrypted with your password before saving.</string>
+    <!-- Profile & Security Dashboard Screen -->
+    <string name="profile_header_title">Profile &amp; Security</string>
+    <string name="profile_change_photo">Choose Photo</string>
+    <string name="profile_remove_photo">Remove Photo</string>
+    <string name="profile_add_name">Add Name</string>
+    <string name="profile_edit_name">Edit Name</string>
+    <string name="profile_name_label">Name</string>
+    <string name="profile_name_placeholder">Enter your name</string>
+    <string name="profile_save_name">Save Name</string>
+    <string name="profile_saved_toast">Profile updated</string>
+    <string name="profile_avatar_error">Couldn\'t load the selected image</string>
+    <string name="profile_security_dashboard">Security Dashboard</string>
+    <string name="profile_sec_keystore_title">Hardware Keystore Encryption</string>
+    <string name="profile_sec_keystore_sub">AES-256-GCM at rest · Never leaves device</string>
+    <string name="profile_sec_biometric_title">App Biometric Lock</string>
+    <string name="profile_sec_biometric_on">Active · Sensitive actions gated</string>
+    <string name="profile_sec_biometric_off">App lock off · Export &amp; edits still gated</string>
+    <string name="profile_sec_backup_title">Vault Backup Health</string>
+    <string name="profile_sec_open_backup">Manage Backup &amp; Vault</string>
     <string name="settings_section_guide">Experience &amp; Guide</string>
     <string name="settings_welcome_row">Welcome Screen (Trust, in numbers)</string>
     <string name="settings_totp_math_row">How TOTP Works (Math, simplified)</string>
     <string name="settings_section_about">About</string>
     <string name="settings_version_row">Version</string>
     <string name="settings_licenses_row">Open-Source Licenses</string>
+    <string name="settings_section_trash">Deleted Accounts</string>
+    <string name="settings_trash_title">Trash</string>
+    <string name="settings_trash_subtitle_empty">Empty · Deleted accounts kept for 30 days</string>
+    <string name="settings_trash_subtitle_count">%1$s · Kept 30 days before permanent removal</string>
+    <string name="trash_biometric_title">Trash</string>
+    <string name="trash_biometric_subtitle">Verify your identity to view deleted accounts</string>
+    <string name="trash_header_title">Trash</string>
+    <string name="trash_subtitle">Deleted accounts remain encrypted here for 30 days before permanent erasure. Double-tap an account for details.</string>
+    <string name="trash_empty_title">Trash is empty</string>
+    <string name="trash_empty_subtitle">When you delete an account, it stays safely in Trash for 30 days so you can restore it anytime.</string>
+    <string name="trash_restore_button">Restore</string>
+    <string name="trash_delete_forever_button">Delete</string>
+    <plurals name="trash_days_remaining">
+        <item quantity="one">%d day left</item>
+        <item quantity="other">%d days left</item>
+    </plurals>
+    <string name="trash_moved_toast">Account moved to Trash for 30 days</string>
+    <string name="trash_restored_toast">Account restored</string>
+    <string name="trash_deleted_forever_toast">Account permanently deleted</string>
+    <string name="trash_delete_confirm_title">Delete %1$s forever?</string>
+    <string name="trash_delete_confirm_message">This account and its secret key will be permanently erased and cannot be recovered.</string>
     <string name="settings_footer_privacy">No accounts · No servers · Everything stays on your device</string>
 
     <!-- Backup & Sync Screen -->
@@ -171,15 +248,48 @@
     <string name="backup_import_confirm">Import</string>
     <string name="backup_result_success_title">Success</string>
     <string name="backup_result_error_title">Operation Failed</string>
+    <string name="backup_section_health">Backup Health</string>
+    <string name="backup_health_empty_title">No accounts to back up</string>
+    <string name="backup_health_empty_sub">Add your first account to start tracking vault backups.</string>
+    <string name="backup_health_never_title">No vault backup yet</string>
+    <string name="backup_health_never_sub">%1$s stored only on this device. Export a .ox backup to stay safe.</string>
+    <string name="backup_health_needs_title">Backup update needed</string>
+    <string name="backup_health_needs_sub">%1$d unbacked change(s) since last backup (%2$s).</string>
+    <string name="backup_health_ok_title">All accounts backed up</string>
+    <string name="backup_health_ok_sub">Last .ox backup: %1$s</string>
+    <string name="backup_health_now_cta">Back Up Now</string>
+    <string name="backup_auto_title">Automatic .ox Backup</string>
+    <string name="backup_auto_subtitle_on">Updates automatically on changes via Keystore-protected password</string>
+    <string name="backup_auto_subtitle_off">Automatically write encrypted .ox backups when accounts change</string>
+    <string name="backup_auto_sheet_title">Enable Auto-Backup</string>
+    <string name="backup_auto_sheet_subtitle">Choose a password for automatic .ox backups. It is stored encrypted in Android Keystore so you can still restore on any device.</string>
+    <string name="backup_auto_confirm">Enable Auto-Backup</string>
+    <string name="backup_auto_success">Auto-backup updated: %1$s</string>
+    <string name="backup_biometric_export_title">Export Vault</string>
+    <string name="backup_biometric_export_subtitle">Verify your identity before exporting an encrypted .ox vault</string>
+    <string name="backup_biometric_auto_title">Auto-Backup Settings</string>
+    <string name="backup_biometric_auto_subtitle">Verify your identity to change automatic vault backup settings</string>
+    <string name="backup_time_just_now">just now</string>
+    <string name="backup_time_minutes_ago">%d min ago</string>
+    <string name="backup_time_hours_ago">%d hr ago</string>
     <string name="backup_section_transfer">Transfer to Another App</string>
     <string name="backup_export_qr_title">Export via QR Code</string>
     <string name="backup_export_qr_subtitle">Instant transfer to other authenticator apps</string>
+    <string name="backup_import_apps_title">Import Backup File</string>
+    <string name="backup_import_apps_subtitle">Aegis (JSON) · 2FAS · Ente Auth · URI List</string>
+    <string name="competitor_import_success">Imported %1$s from %2$s</string>
+    <string name="competitor_import_all_duplicates">All accounts in this %1$s file already exist in Onyx (%2$d duplicate)</string>
+    <string name="format_aegis">Aegis</string>
+    <string name="format_2fas">2FAS</string>
+    <string name="format_ente">Ente Auth</string>
+    <string name="format_uri_list">URI List</string>
     <string name="qr_export_empty_error">There are no saved accounts to export yet.</string>
     <string name="qr_export_no_valid_accounts">No valid accounts could be prepared for export.</string>
     <string name="qr_export_sheet_title">Export Accounts</string>
+    <string name="qr_export_biometric_title">Export Accounts</string>
+    <string name="qr_export_biometric_subtitle">Verify your identity to view your export QR codes</string>
     <string name="qr_export_sheet_subtitle_single">Scan this QR code from your other authenticator app</string>
     <string name="qr_export_sheet_subtitle_multi">Scan codes in order (%1$d of %2$d)</string>
-    <string name="qr_export_batch_badge">Code %1$d of %2$d</string>
     <string name="qr_export_previous">Previous</string>
     <string name="qr_export_next">Next</string>
     <string name="qr_export_done">Done</string>
@@ -225,6 +335,7 @@
     <string name="error_unsupported_algorithm">Unsupported algorithm</string>
     <string name="error_invalid_digits">Digits must be 6 or 8</string>
     <string name="error_invalid_period">Period must be between 1 and 3600 seconds</string>
+    <string name="error_invalid_counter">Counter must be 0 or greater</string>
     <string name="error_migration_decode_failed">Couldn\'t decode the transfer code</string>
     <string name="error_migration_no_supported_accounts">This code contains no supported TOTP accounts</string>
     <plurals name="imported_accounts_success">
