@@ -110,6 +110,27 @@
     <string name="detail_trashed_row_status">الحالة</string>
     <string name="detail_trashed_row_status_value">موقوف في سلة المحذوفات</string>
     <string name="detail_trashed_restore_cta">استعادة</string>
+    <string name="detail_widget_toggle_title">إظهار هذا الحساب في الودجت</string>
+    <string name="detail_widget_toggle_subtitle">اختصار سريع على الشاشة الرئيسية (بحد أقصى 3 حسابات)</string>
+    <string name="widget_limit_reached_toast">الودجت تتسع لثلاثة حسابات فقط؛ أزل حساباً لإضافة هذا</string>
+
+    <!-- Home Screen Widgets -->
+    <string name="widget_large_label">Onyx · بطاقة كبيرة (3 حسابات)</string>
+    <string name="widget_large_description">عرض سريع محمي بالبصمة لثلاثة حسابات</string>
+    <string name="widget_small_label">Onyx · بطاقة مصغّرة</string>
+    <string name="widget_small_description">كشف سريع محمي لرمز التحقق</string>
+    <string name="widget_locked_footer">محمي · لا يظهر إلا بلمسة</string>
+    <string name="widget_reveal_action_cd">فتح وكشف الرمز</string>
+    <string name="widget_reveal_account_cd">فتح وكشف رمز %1$s</string>
+    <string name="widget_slot_select_cd">اختيار %1$s</string>
+    <string name="widget_empty_open_cd">فتح Onyx لإضافة حسابات للودجت</string>
+    <string name="widget_reveal_tap_copy">المس للنسخ</string>
+    <string name="widget_reveal_copied">تم النسخ</string>
+    <string name="widget_reveal_copy_failed">تعذّر النسخ</string>
+    <string name="widget_reveal_biometric_title">كشف رمز التحقق</string>
+    <string name="widget_reveal_biometric_subtitle">تحقق من هويتك لعرض رمز التحقق</string>
+    <string name="widget_reveal_hide_cd">إخفاء الرمز</string>
+    <string name="widget_reveal_copy_cd">نسخ الرمز</string>
 
     <!-- Search Screen -->
     <string name="search_header_title">بحث</string>
@@ -390,4 +411,9 @@
     <string name="otp_error_invalid_period_param">قيمة period غير صالحة: %1$s</string>
     <string name="otp_error_invalid_period_range">الفترة الزمنية غير صالحة: %1$d ثانية</string>
     <string name="otp_error_missing_label">الرمز لا يحتوي على اسم الخدمة أو الحساب</string>
+
+    <!-- Quick Settings Tile -->
+    <string name="quick_tile_label">رموز التحقق</string>
+    <string name="quick_tile_subtitle_active">المس للكشف</string>
+    <string name="quick_tile_subtitle_empty">فتح Onyx</string>
 </resources>

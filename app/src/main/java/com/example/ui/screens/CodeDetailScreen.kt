@@ -3,6 +3,7 @@ package com.example.ui.screens
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -16,6 +17,7 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.RestoreFromTrash
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -69,6 +71,7 @@ import com.example.ui.components.CapsuleCloseButton
 import com.example.ui.components.CardShape
 import com.example.ui.components.ConfigureEdgeToEdgeDialogWindow
 import com.example.ui.components.FloatingHeaderCapsule
+import com.example.ui.components.IosSwitch
 import com.example.ui.components.OnyxAtmosphericBackground
 import com.example.ui.components.OnyxCodeTimerGlow
 import com.example.ui.components.OnyxHorizontalText
@@ -91,6 +94,8 @@ fun CodeDetailScreen(
     onRequestRevealSecret: (onUnlocked: () -> Unit) -> Unit = { it() },
     onCopySecret: (String) -> Unit = {},
     onIncrementHotp: () -> Unit = {},
+    isInWidget: Boolean = false,
+    onToggleWidget: (Boolean) -> Unit = {},
     isTrashed: Boolean = false,
     trashedDaysRemaining: Int? = null,
     onRestoreFromTrash: () -> Unit = {},
@@ -568,6 +573,70 @@ fun CodeDetailScreen(
             }
 
             if (!isTrashed) {
+                Spacer(modifier = Modifier.height(20.dp))
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onyxCardSurface(CardShape)
+                        .testTag("detail_widget_toggle_card")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .clickable { onToggleWidget(!isInWidget) }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .background(OnyxAccent.copy(alpha = 0.15f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Widgets,
+                                    contentDescription = null,
+                                    tint = OnyxAccent,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                OnyxHorizontalText(
+                                    text = stringResource(R.string.detail_widget_toggle_title),
+                                    fontFamily = ThmanyahSansFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 15.sp,
+                                    color = Label,
+                                    minFontSize = 12.sp
+                                )
+                                OnyxHorizontalText(
+                                    text = stringResource(R.string.detail_widget_toggle_subtitle),
+                                    fontFamily = ThmanyahSerifTextFamily,
+                                    fontWeight = FontWeight.Normal,
+                                    fontSize = 11.sp,
+                                    color = SecondaryLabel,
+                                    minFontSize = 10.sp
+                                )
+                            }
+                        }
+                        IosSwitch(
+                            checked = isInWidget,
+                            onCheckedChange = onToggleWidget,
+                            testTag = "detail_widget_switch"
+                        )
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(20.dp))
 
                 // Destructive action — moves account to 30-day Trash with confirmation.

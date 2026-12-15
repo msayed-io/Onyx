@@ -382,6 +382,7 @@ private fun OnyxScreenHost(viewModel: OnyxViewModel) {
     val profileAvatarVersion by viewModel.profileAvatarVersion.collectAsState()
     val backupHealth by viewModel.backupHealth.collectAsState()
     val trashedAccounts by viewModel.trashedAccounts.collectAsState()
+    val widgetSelectedAccountIds by viewModel.widgetSelectedAccountIds.collectAsState()
 
     Box(modifier = Modifier.fillMaxSize()) {
         when (val screen = currentScreen) {
@@ -450,7 +451,9 @@ private fun OnyxScreenHost(viewModel: OnyxViewModel) {
                             )
                         },
                         onCopySecret = { secret -> viewModel.copySecret(context, secret) },
-                        onIncrementHotp = { viewModel.incrementHotpCounter(account.id) }
+                        onIncrementHotp = { viewModel.incrementHotpCounter(account.id) },
+                        isInWidget = account.id in widgetSelectedAccountIds,
+                        onToggleWidget = { enabled -> viewModel.setAccountInWidget(account.id, enabled) }
                     )
                 } else {
                     viewModel.navigateTo(OnyxScreen.Main)

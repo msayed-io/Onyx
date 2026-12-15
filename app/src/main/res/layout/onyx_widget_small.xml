@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_small_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_card_bg">
+
+    <LinearLayout
+        android:id="@+id/widget_small_main"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/widget_touch_ripple"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:padding="14dp">
+
+        <!-- Header (.who): badge + name only -->
+        <LinearLayout
+            android:id="@+id/widget_small_who"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/widget_small_letter"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:background="@drawable/widget_header_letter_bg"
+                android:gravity="center"
+                android:importantForAccessibility="no"
+                android:includeFontPadding="false"
+                android:singleLine="true"
+                android:textColor="#FFF6EDE4"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_small_issuer"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="9dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:singleLine="true"
+                android:textColor="#FFF6EDE4"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Stage (.stage): centered 2-line blurred ghost + 30dp padlock -->
+        <FrameLayout
+            android:id="@+id/widget_small_stage"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:layoutDirection="ltr">
+
+            <ImageView
+                android:id="@+id/widget_small_ghost"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:importantForAccessibility="no"
+                android:scaleType="centerInside" />
+
+            <ImageView
+                android:id="@+id/widget_small_unlock_btn"
+                android:layout_width="58dp"
+                android:layout_height="58dp"
+                android:layout_gravity="center"
+                android:background="@drawable/widget_touch_ripple"
+                android:contentDescription="@string/widget_reveal_action_cd"
+                android:scaleType="center"
+                android:src="@drawable/ic_widget_padlock" />
+        </FrameLayout>
+    </LinearLayout>
+</FrameLayout>

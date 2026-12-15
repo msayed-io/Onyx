@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Outer 1dp gradient rim (closest 45-deg native angle to CSS 155deg) -->
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="38dp" />
+            <gradient
+                android:angle="135"
+                android:startColor="#47FFFFFF"
+                android:centerColor="#0AFFFFFF"
+                android:endColor="#1AFFFFFF"
+                android:type="linear" />
+        </shape>
+    </item>
+    <!-- Inner Obsidian fill inset by 1dp -->
+    <item
+        android:left="1dp"
+        android:top="1dp"
+        android:right="1dp"
+        android:bottom="1dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="37dp" />
+            <solid android:color="@color/onyx_obsidian" />
+        </shape>
+    </item>
+    <!-- Bottom-left radial warm copper corner wash matching Onyx obsidian-copper identity -->
+    <item
+        android:left="1dp"
+        android:top="1dp"
+        android:right="1dp"
+        android:bottom="1dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="37dp" />
+            <gradient
+                android:type="radial"
+                android:centerX="0.06"
+                android:centerY="0.94"
+                android:gradientRadius="220dp"
+                android:startColor="#24DA5A16"
+                android:endColor="#00100B09" />
+        </shape>
+    </item>
+</layer-list>

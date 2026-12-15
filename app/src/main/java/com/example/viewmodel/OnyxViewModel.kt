@@ -25,6 +25,9 @@ import com.example.data.TrashStore
 import com.example.vault.BackupHealthTracker
 import com.example.vault.OnyxVault
 import com.example.vault.VaultFolderManager
+import com.example.widget.WidgetAccountsResolver
+import com.example.widget.WidgetSelectionStore
+import com.example.widget.WidgetUpdateDispatcher
 import android.net.Uri
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -70,12 +73,16 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
     private val profileStore = ProfileStore(application)
     private val backupHealthTracker = BackupHealthTracker(application)
     val vaultFolders = VaultFolderManager(application)
+    private val widgetSelectionStore = WidgetSelectionStore(application)
 
     private val _accounts = MutableStateFlow<List<OnyxAccount>>(emptyList())
     val accounts: StateFlow<List<OnyxAccount>> = _accounts.asStateFlow()
 
     private val _trashedAccounts = MutableStateFlow<List<TrashedAccount>>(emptyList())
     val trashedAccounts: StateFlow<List<TrashedAccount>> = _trashedAccounts.asStateFlow()
+
+    private val _widgetSelectedAccountIds = MutableStateFlow(widgetSelectionStore.getSelectedAccountIds())
+    val widgetSelectedAccountIds: StateFlow<List<String>> = _widgetSelectedAccountIds.asStateFlow()
 
     private val _profileName = MutableStateFlow(profileStore.loadDisplayName())
     val profileName: StateFlow<String> = _profileName.asStateFlow()
@@ -165,6 +172,7 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             _isAccountsLoading.value = false
+            syncWidgetsWithAccounts(_accounts.value, pruneMissing = true)
             refreshBackupHealth()
             if (backupHealthTracker.shouldRunScheduledBackup(_accounts.value)) {
                 runAutoBackup(force = false)
@@ -183,6 +191,7 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun persistAccountsAsync(snapshot: List<OnyxAccount>) {
+        syncWidgetsWithAccounts(snapshot, pruneMissing = true)
         refreshBackupHealth(snapshot)
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {
@@ -599,6 +608,9 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
         _revealedCodeId.value = null
         _searchQuery.value = ""
         backupHealthTracker.clearHistoryOnWipe()
+        widgetSelectionStore.clearAll()
+        _widgetSelectedAccountIds.value = emptyList()
+        syncWidgetsWithAccounts(emptyList(), pruneMissing = true)
         refreshBackupHealth(emptyList())
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {
@@ -756,6 +768,7 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
             val (fresh, all, duplicates) = merged
             hasLocalAccountMutation = true
             _accounts.value = all
+            syncWidgetsWithAccounts(all, pruneMissing = true)
             refreshBackupHealth(all)
             withContext(Dispatchers.IO) {
                 runCatching {
@@ -871,6 +884,7 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
                 val merged = (imported + _accounts.value).distinctBy { it.id }
                 hasLocalAccountMutation = true
                 _accounts.value = merged
+                syncWidgetsWithAccounts(merged, pruneMissing = true)
                 refreshBackupHealth(merged)
                 withContext(Dispatchers.IO) {
                     storeMutex.withLock { accountsStore.save(merged) }
@@ -910,6 +924,7 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
                     hasLocalAccountMutation = true
                     val merged = (fresh + _accounts.value).distinctBy { it.id }
                     _accounts.value = merged
+                    syncWidgetsWithAccounts(merged, pruneMissing = true)
                     refreshBackupHealth(merged)
                     withContext(Dispatchers.IO) {
                         runCatching {
@@ -1012,6 +1027,9 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
         _qrExportState.value = QrExportState.Idle
         clipboardClearJob?.cancel()
         backupHealthTracker.clearHistoryOnWipe()
+        widgetSelectionStore.clearAll()
+        _widgetSelectedAccountIds.value = emptyList()
+        syncWidgetsWithAccounts(emptyList(), pruneMissing = true)
         refreshBackupHealth(emptyList())
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {
@@ -1025,6 +1043,49 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
         }
         showUserMessage(app.getString(R.string.qr_export_wipe_done_toast))
         _currentScreen.value = OnyxScreen.EmptyState
+    }
+
+    // ---- Home Widget Selection (IDs only, max 3) ------------------------------------------
+
+    fun setAccountInWidget(accountId: String, enabled: Boolean): Boolean {
+        val app = getApplication<Application>()
+        if (enabled && _accounts.value.none { it.id == accountId }) {
+            return false
+        }
+        return when (val result = widgetSelectionStore.setAccountEnabled(accountId, enabled)) {
+            is WidgetSelectionStore.ToggleResult.CapacityReached -> {
+                _widgetSelectedAccountIds.value = result.currentIds
+                showUserMessage(app.getString(R.string.widget_limit_reached_toast))
+                false
+            }
+            is WidgetSelectionStore.ToggleResult.Updated -> {
+                _widgetSelectedAccountIds.value = result.selectedIds
+                WidgetAccountsResolver.updateInProcessAccounts(_accounts.value)
+                WidgetUpdateDispatcher.requestWidgetSync(app)
+                if (result.added && result.selectedIds.size == 1) {
+                    com.example.widget.WidgetTilePrompter.maybePromptAddTile(app, widgetSelectionStore)
+                }
+                true
+            }
+        }
+    }
+
+    fun refreshWidgetSelections() {
+        syncWidgetsWithAccounts(_accounts.value, pruneMissing = true)
+    }
+
+    private fun syncWidgetsWithAccounts(
+        snapshot: List<OnyxAccount>,
+        pruneMissing: Boolean
+    ) {
+        WidgetAccountsResolver.updateInProcessAccounts(snapshot)
+        if (pruneMissing) {
+            val validIds = snapshot.map { it.id }.toSet()
+            _widgetSelectedAccountIds.value = widgetSelectionStore.pruneToValidIds(validIds)
+        } else {
+            _widgetSelectedAccountIds.value = widgetSelectionStore.getSelectedAccountIds()
+        }
+        WidgetUpdateDispatcher.requestWidgetSync(getApplication())
     }
 
     private companion object { const val CLIPBOARD_TTL_MS = 30_000L }

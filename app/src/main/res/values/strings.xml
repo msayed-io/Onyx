@@ -98,6 +98,27 @@
     <string name="detail_trashed_row_status">Status</string>
     <string name="detail_trashed_row_status_value">Suspended in Trash</string>
     <string name="detail_trashed_restore_cta">Restore</string>
+    <string name="detail_widget_toggle_title">Show account in widget</string>
+    <string name="detail_widget_toggle_subtitle">Quick access on home screen (up to 3 accounts)</string>
+    <string name="widget_limit_reached_toast">Widgets hold up to 3 accounts; remove one to add this</string>
+
+    <!-- Home Screen Widgets -->
+    <string name="widget_large_label">Onyx Authenticator (Large)</string>
+    <string name="widget_large_description">Protected 3-account quick access code card</string>
+    <string name="widget_small_label">Onyx Authenticator (Compact)</string>
+    <string name="widget_small_description">Protected single-tap verification code</string>
+    <string name="widget_locked_footer">Protected · Tap to reveal</string>
+    <string name="widget_reveal_action_cd">Unlock and reveal code</string>
+    <string name="widget_reveal_account_cd">Unlock and reveal code for %1$s</string>
+    <string name="widget_slot_select_cd">Select %1$s</string>
+    <string name="widget_empty_open_cd">Open Onyx to add widget accounts</string>
+    <string name="widget_reveal_tap_copy">Tap to copy</string>
+    <string name="widget_reveal_copied">Copied</string>
+    <string name="widget_reveal_copy_failed">Couldn\'t copy</string>
+    <string name="widget_reveal_biometric_title">Verification Code</string>
+    <string name="widget_reveal_biometric_subtitle">Verify your identity to reveal your code</string>
+    <string name="widget_reveal_hide_cd">Hide code</string>
+    <string name="widget_reveal_copy_cd">Copy verification code</string>
 
     <!-- Search Screen -->
     <string name="search_header_title">Search</string>
@@ -370,4 +391,9 @@
     <string name="otp_error_invalid_period_param">Invalid period value: %1$s</string>
     <string name="otp_error_invalid_period_range">Invalid time period: %1$d seconds</string>
     <string name="otp_error_missing_label">Code does not contain a service or account name</string>
+
+    <!-- Quick Settings Tile -->
+    <string name="quick_tile_label">Verification Codes</string>
+    <string name="quick_tile_subtitle_active">Tap to reveal</string>
+    <string name="quick_tile_subtitle_empty">Open Onyx</string>
 </resources>
