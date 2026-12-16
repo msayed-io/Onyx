@@ -7,41 +7,28 @@ import android.os.Bundle
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.SystemBarStyle
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.VisibleForTesting
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.fragment.app.FragmentActivity
 import com.example.MainActivity
 import com.example.R
-import com.example.model.OnyxAccount
 import com.example.security.BiometricAuthenticator
-import com.example.ui.theme.MyApplicationTheme
 
 /**
- * Translucent, FLAG_SECURE overlay window invoked by widget / quick tile taps.
+ * 100% invisible, viewless, FLAG_SECURE biometric gate Activity.
  *
- * Security invariants:
- * - Zero OTP secrets or codes are loaded or composed before [BiometricAuthenticator] succeeds.
- * - Biometric failure/cancellation finishes silently without ever mounting code views.
- * - Backgrounding (`onPause` while unlocked), scrim tap, header tap, Back, or 30s timeout closes.
+ * Shows ONLY the system [BiometricPrompt] over the home screen with zero visible card,
+ * scrim, or overlay UI. Upon biometric verification:
+ * - Widget reveal: starts the 30s in-widget [WidgetRevealSession], refreshes widgets in place,
+ *   and finishes silently without transition animations.
+ * - Quick Tile (`EXTRA_QUICK_TILE_DETAIL = true`): issues a single-use in-process navigation
+ *   token to open `MainActivity` directly onto the active widget account's `CodeDetailScreen`.
  */
 class WidgetRevealActivity : FragmentActivity() {
 
-    private var isUnlocked by mutableStateOf(false)
-    private var verifiedAccounts by mutableStateOf<List<OnyxAccount>>(emptyList())
-    private var initialSlot by mutableIntStateOf(0)
-    private var isSmallMode by mutableStateOf(false)
     private var isAuthenticating = false
     private var hasTriggeredAuth = false
+    private var isQuickTileDetail = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
@@ -50,44 +37,14 @@ class WidgetRevealActivity : FragmentActivity() {
         )
         enforceSecureWindowFlags()
         super.onCreate(savedInstanceState)
-
-        parseIntentExtras(intent)
-
-        setContent {
-            MyApplicationTheme {
-                BackHandler {
-                    dismissSilently()
-                }
-                if (isUnlocked && verifiedAccounts.isNotEmpty()) {
-                    WidgetRevealOverlay(
-                        accounts = verifiedAccounts,
-                        initialSlotIndex = initialSlot,
-                        isSmallMode = isSmallMode,
-                        sourceBounds = intent?.sourceBounds,
-                        onSelectSlotPersist = { slotIndex ->
-                            WidgetSelectionStore(this).setActiveSlotIndex(slotIndex, verifiedAccounts.size)
-                            OnyxLargeWidgetProvider.refreshAllWidgets(this)
-                        },
-                        onCopyCode = { rawCode ->
-                            WidgetClipboardHelper.copySensitiveCode(this, rawCode)
-                        },
-                        onDismiss = { dismissSilently() }
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .testTag("widget_reveal_locked_gate")
-                    )
-                }
-            }
-        }
+        // Intentionally zero setContentView / setContent — only system BiometricPrompt is ever visible.
+        isQuickTileDetail = intent?.getBooleanExtra(WidgetIntents.EXTRA_QUICK_TILE_DETAIL, false) == true
     }
 
     override fun onStart() {
         super.onStart()
         enforceSecureWindowFlags()
-        if (!isUnlocked && !hasTriggeredAuth) {
+        if (!hasTriggeredAuth) {
             hasTriggeredAuth = true
             startBiometricGate()
         }
@@ -96,25 +53,11 @@ class WidgetRevealActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        parseIntentExtras(intent)
-        if (!isUnlocked && !isAuthenticating) {
+        isQuickTileDetail = intent.getBooleanExtra(WidgetIntents.EXTRA_QUICK_TILE_DETAIL, false)
+        if (!isAuthenticating && !isFinishing) {
             hasTriggeredAuth = true
             startBiometricGate()
         }
-    }
-
-    override fun onPause() {
-        super.onPause()
-        // Dismiss immediately if user leaves or backgrounds the reveal overlay after unlocking.
-        // Do NOT dismiss while system BiometricPrompt dialog temporarily pauses window focus.
-        if (isUnlocked && !isAuthenticating && !isFinishing) {
-            dismissSilently()
-        }
-    }
-
-    private fun parseIntentExtras(intent: Intent?) {
-        val mode = intent?.getStringExtra(WidgetIntents.EXTRA_WIDGET_MODE) ?: WidgetIntents.MODE_LARGE
-        isSmallMode = mode == WidgetIntents.MODE_SMALL
     }
 
     private fun startBiometricGate() {
@@ -167,9 +110,28 @@ class WidgetRevealActivity : FragmentActivity() {
             return
         }
         val extraSlot = intent?.getIntExtra(WidgetIntents.EXTRA_INITIAL_SLOT, -1) ?: -1
-        initialSlot = if (extraSlot in accounts.indices) extraSlot else storedActiveIndex
-        verifiedAccounts = accounts
-        isUnlocked = true
+        val targetSlot = if (extraSlot in accounts.indices) extraSlot else storedActiveIndex
+        val targetAccount = accounts[targetSlot]
+
+        if (isQuickTileDetail) {
+            val token = WidgetRevealSession.issueQuickTileDetailToken(targetAccount.id)
+            startActivity(
+                Intent(this, MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    putExtra(WidgetIntents.EXTRA_QUICK_TILE_TOKEN, token)
+                }
+            )
+            dismissSilently()
+            return
+        }
+
+        WidgetSelectionStore(this).setActiveSlotIndex(targetSlot, accounts.size)
+        val periodMs = targetAccount.period.coerceAtLeast(1) * 1000L
+        val currentStep = WidgetRevealSession.currentNowWallMs() / periodMs
+        WidgetRevealSession.startSession(this, initialStep = currentStep)
+        WidgetRelockScheduler.onSessionStarted(this)
+        OnyxLargeWidgetProvider.refreshAllWidgets(this)
+        dismissSilently()
     }
 
     private fun onBiometricRejected() {
@@ -185,8 +147,6 @@ class WidgetRevealActivity : FragmentActivity() {
     }
 
     private fun dismissSilently() {
-        isUnlocked = false
-        verifiedAccounts = emptyList()
         finish()
         @Suppress("DEPRECATION")
         overridePendingTransition(0, 0)

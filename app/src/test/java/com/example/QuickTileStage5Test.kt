@@ -9,16 +9,20 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import androidx.test.core.app.ApplicationProvider
 import com.example.model.OnyxAccount
+import com.example.security.SecurityPreferences
 import com.example.widget.OnyxQuickTileService
 import com.example.widget.WidgetAccountsResolver
 import com.example.widget.WidgetIntents
+import com.example.widget.WidgetRelockScheduler
 import com.example.widget.WidgetRevealActivity
+import com.example.widget.WidgetRevealSession
 import com.example.widget.WidgetSelectionStore
 import com.example.widget.WidgetTilePrompter
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -43,6 +47,13 @@ class QuickTileStage5Test {
         context = ApplicationProvider.getApplicationContext()
         context.getSharedPreferences(WidgetSelectionStore.PREFS_NAME, Context.MODE_PRIVATE)
             .edit().clear().commit()
+        SecurityPreferences(context).apply {
+            isFirstLaunch = false
+            biometricEnabled = true
+        }
+        WidgetRevealSession.resetForTesting(context)
+        WidgetRelockScheduler.disableBackgroundSchedulingForTesting = true
+        WidgetRevealActivity.biometricGateForTesting = null
         WidgetAccountsResolver.clearInProcessAccountsForTesting()
         WidgetAccountsResolver.testAccountsProvider = { accounts }
     }
@@ -50,17 +61,20 @@ class QuickTileStage5Test {
     @After
     fun tearDown() {
         OnyxQuickTileService.startActivityWithPendingIntentOverride = null
+        WidgetRevealActivity.biometricGateForTesting = null
+        WidgetRevealSession.resetForTesting(context)
+        WidgetRelockScheduler.resetForTesting(context)
+        WidgetRelockScheduler.disableBackgroundSchedulingForTesting = false
         WidgetAccountsResolver.clearInProcessAccountsForTesting()
     }
 
     @Test
     @Config(sdk = [29], qualifiers = "ar")
-    fun `API 29 tile sets inactive when empty, active with accounts, never exposes secrets, and launches reveal`() {
+    fun `API 29 tile sets inactive when empty, active with accounts, never exposes secrets, and sets detail routing flag`() {
         val service = Robolectric.setupService(OnyxQuickTileService::class.java)
         val tile = service.qsTile
         assertNotNull(tile)
 
-        // Empty state -> INACTIVE + opens MainActivity on click
         service.onStartListening()
         assertEquals(Tile.STATE_INACTIVE, tile.state)
         assertEquals("رموز التحقق", tile.label.toString())
@@ -76,7 +90,6 @@ class QuickTileStage5Test {
         assertNotNull(launchedEmpty)
         assertEquals(MainActivity::class.java.name, launchedEmpty.component?.className)
 
-        // Active state -> ACTIVE + opens WidgetRevealActivity with persisted active slot
         val store = WidgetSelectionStore(context)
         store.setAccountEnabled("acc_1", true)
         store.setAccountEnabled("acc_2", true)
@@ -95,13 +108,16 @@ class QuickTileStage5Test {
         assertEquals(WidgetRevealActivity::class.java.name, launchedReveal.component?.className)
         assertEquals(WidgetIntents.MODE_LARGE, launchedReveal.getStringExtra(WidgetIntents.EXTRA_WIDGET_MODE))
         assertEquals(1, launchedReveal.getIntExtra(WidgetIntents.EXTRA_INITIAL_SLOT, -1))
+        assertTrue(launchedReveal.getBooleanExtra(WidgetIntents.EXTRA_QUICK_TILE_DETAIL, false))
     }
 
     @Test
     @Config(sdk = [34], qualifiers = "ar")
-    fun `API 34 tile uses PendingIntent startActivityAndCollapse, registers in manifest, and prompter fires once`() {
+    fun `API 34 tile uses PendingIntent startActivityAndCollapse, registers in manifest, and opens CodeDetail after biometric verification only`() {
         val store = WidgetSelectionStore(context)
         store.setAccountEnabled("acc_1", true)
+        store.setAccountEnabled("acc_2", true)
+        store.setActiveSlotIndex(1, 2)
 
         var capturedPendingIntent: android.app.PendingIntent? = null
         OnyxQuickTileService.startActivityWithPendingIntentOverride = { pi ->
@@ -114,24 +130,48 @@ class QuickTileStage5Test {
 
         service.onTileAdded()
         assertEquals(Tile.STATE_ACTIVE, tile.state)
-        assertEquals("رموز التحقق", tile.label.toString())
-        assertEquals("المس للكشف", tile.subtitle.toString())
 
-        // API 34+ startActivityAndCollapse(PendingIntent) receives immutable reveal PendingIntent
         service.onClick()
         assertNotNull(capturedPendingIntent)
         val wrappedIntent = shadowOf(capturedPendingIntent).savedIntent
         assertEquals(WidgetRevealActivity::class.java.name, wrappedIntent.component?.className)
-        assertEquals(WidgetIntents.MODE_LARGE, wrappedIntent.getStringExtra(WidgetIntents.EXTRA_WIDGET_MODE))
-        assertEquals(0, wrappedIntent.getIntExtra(WidgetIntents.EXTRA_INITIAL_SLOT, -1))
+        assertTrue(wrappedIntent.getBooleanExtra(WidgetIntents.EXTRA_QUICK_TILE_DETAIL, false))
         assertTrue(shadowOf(capturedPendingIntent).isImmutable)
 
-        // One-shot prompter flag flips once on API 33+
+        // Verify WidgetRevealActivity with biometric success launches MainActivity with single-use token -> CodeDetail("acc_2")
+        var capturedSuccess: (() -> Unit)? = null
+        WidgetRevealActivity.biometricGateForTesting = { _, _, _, onSuccess, _ ->
+            capturedSuccess = onSuccess
+        }
+        val revealController = Robolectric.buildActivity(WidgetRevealActivity::class.java, wrappedIntent)
+        val revealActivity = revealController.create().start().resume().visible().get()
+        capturedSuccess?.invoke()
+        assertTrue(revealActivity.isFinishing)
+
+        val detailLaunch = shadowOf(revealActivity).nextStartedActivity
+        assertNotNull(detailLaunch)
+        assertEquals(MainActivity::class.java.name, detailLaunch.component?.className)
+        val token = detailLaunch.getStringExtra(WidgetIntents.EXTRA_QUICK_TILE_TOKEN)
+        assertNotNull(token)
+
+        // Valid single-use token navigates past LockScreen to CodeDetail("acc_2"), then rejects replay
+        val consumedId = WidgetRevealSession.consumeQuickTileDetailToken(token)
+        assertEquals("acc_2", consumedId)
+        assertNull(WidgetRevealSession.consumeQuickTileDetailToken(token))
+
+        // Forged token never grants access
+        assertNull(WidgetRevealSession.consumeQuickTileDetailToken("forged_token"))
+        val spoofedIntent = Intent(context, MainActivity::class.java).apply {
+            putExtra(WidgetIntents.EXTRA_QUICK_TILE_TOKEN, "forged_token")
+        }
+        val mainController = Robolectric.buildActivity(MainActivity::class.java, spoofedIntent)
+        val mainActivity = mainController.create().start().resume().get()
+        assertFalse(mainActivity.intent.hasExtra(WidgetIntents.EXTRA_QUICK_TILE_TOKEN))
+
         assertFalse(store.hasShownTilePrompt())
         WidgetTilePrompter.maybePromptAddTile(context, store)
         assertTrue(store.hasShownTilePrompt())
 
-        // Manifest verification for QS_TILE + BIND_QUICK_SETTINGS_TILE
         val pm = context.packageManager
         val info = pm.getServiceInfo(
             ComponentName(context, OnyxQuickTileService::class.java),

@@ -13,10 +13,15 @@ import com.example.MainActivity
 object WidgetIntents {
 
     const val ACTION_SELECT_SLOT = "com.example.widget.ACTION_SELECT_SLOT"
+    const val ACTION_COPY_CODE = "com.example.widget.ACTION_COPY_CODE"
+    const val ACTION_RELOCK = "com.example.widget.ACTION_RELOCK"
+
     const val EXTRA_SLOT_INDEX = "extra_slot_index"
     const val EXTRA_APP_WIDGET_ID = "extra_app_widget_id"
     const val EXTRA_WIDGET_MODE = "extra_widget_mode"
     const val EXTRA_INITIAL_SLOT = "extra_initial_slot"
+    const val EXTRA_QUICK_TILE_DETAIL = "extra_quick_tile_detail"
+    const val EXTRA_QUICK_TILE_TOKEN = "extra_quick_tile_token"
 
     const val MODE_LARGE = "LARGE"
     const val MODE_SMALL = "SMALL"
@@ -78,6 +83,42 @@ object WidgetIntents {
         return PendingIntent.getBroadcast(
             context,
             requestCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    fun copyCodeIntent(
+        context: Context,
+        providerClass: Class<*>,
+        appWidgetId: Int
+    ): PendingIntent {
+        val intent = Intent(context, providerClass).apply {
+            action = ACTION_COPY_CODE
+            putExtra(EXTRA_APP_WIDGET_ID, appWidgetId)
+        }
+        val modeSeed = if (providerClass == OnyxSmallWidgetProvider::class.java) 80_000 else 85_000
+        return PendingIntent.getBroadcast(
+            context,
+            modeSeed + (appWidgetId and 0x0FFF),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    fun relockIntent(
+        context: Context,
+        providerClass: Class<*>,
+        appWidgetId: Int
+    ): PendingIntent {
+        val intent = Intent(context, providerClass).apply {
+            action = ACTION_RELOCK
+            putExtra(EXTRA_APP_WIDGET_ID, appWidgetId)
+        }
+        val modeSeed = if (providerClass == OnyxSmallWidgetProvider::class.java) 90_000 else 95_000
+        return PendingIntent.getBroadcast(
+            context,
+            modeSeed + (appWidgetId and 0x0FFF),
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )

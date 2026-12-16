@@ -1,6 +1,7 @@
 package com.example
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.os.Build
 import android.os.Bundle
@@ -26,8 +27,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
@@ -62,6 +65,8 @@ import com.example.ui.screens.WelcomeScreen
 import com.example.ui.theme.MyApplicationTheme
 import com.example.viewmodel.OnyxScreen
 import com.example.viewmodel.OnyxViewModel
+import com.example.widget.WidgetIntents
+import com.example.widget.WidgetRevealSession
 import com.liquidglass.ui.ExpandingLabelPillNavBar
 
 // FragmentActivity is REQUIRED by androidx.biometric.BiometricPrompt.
@@ -187,6 +192,20 @@ class MainActivity : FragmentActivity() {
 
         setContentView(rootContainer)
         ViewCompat.requestApplyInsets(rootContainer)
+        handleQuickTileDetailIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleQuickTileDetailIntent(intent)
+    }
+
+    private fun handleQuickTileDetailIntent(launchIntent: Intent?) {
+        val token = launchIntent?.getStringExtra(WidgetIntents.EXTRA_QUICK_TILE_TOKEN) ?: return
+        launchIntent.removeExtra(WidgetIntents.EXTRA_QUICK_TILE_TOKEN)
+        val verifiedAccountId = WidgetRevealSession.consumeQuickTileDetailToken(token) ?: return
+        viewModel.unlockToWidgetDetail(verifiedAccountId)
     }
 }
 
@@ -383,6 +402,25 @@ private fun OnyxScreenHost(viewModel: OnyxViewModel) {
     val backupHealth by viewModel.backupHealth.collectAsState()
     val trashedAccounts by viewModel.trashedAccounts.collectAsState()
     val widgetSelectedAccountIds by viewModel.widgetSelectedAccountIds.collectAsState()
+    val pinFoldersState by viewModel.pinFoldersState.collectAsState()
+    val activeFolderId by viewModel.activeFolderId.collectAsState()
+    val isReorderMode by viewModel.isReorderMode.collectAsState()
+    val mainToastMessage by viewModel.mainToastMessage.collectAsState()
+    var isInlineSearchOpen by remember { mutableStateOf(false) }
+
+    LaunchedEffect(currentScreen) {
+        if (currentScreen !is OnyxScreen.Main && isInlineSearchOpen) {
+            isInlineSearchOpen = false
+            viewModel.clearSearchQuery()
+        }
+    }
+
+    LaunchedEffect(isReorderMode) {
+        if (isReorderMode && isInlineSearchOpen) {
+            isInlineSearchOpen = false
+            viewModel.clearSearchQuery()
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         when (val screen = currentScreen) {
@@ -401,6 +439,12 @@ private fun OnyxScreenHost(viewModel: OnyxViewModel) {
                     hideCodes = hideCodesWhenLocked,
                     revealedCodeId = revealedCodeId,
                     backupHealth = backupHealth,
+                    pinFoldersState = pinFoldersState,
+                    activeFolderId = activeFolderId,
+                    isReorderMode = isReorderMode,
+                    inlineSearchQuery = searchQuery,
+                    isInlineSearchOpen = isInlineSearchOpen,
+                    mainToastMessage = mainToastMessage,
                     onBackupStatusClick = { viewModel.navigateTo(OnyxScreen.BackupSync) },
                     onRevealCode = { viewModel.revealCode(it.id) },
                     onAccountClick = { account ->
@@ -412,8 +456,32 @@ private fun OnyxScreenHost(viewModel: OnyxViewModel) {
                     onIncrementCounter = { account ->
                         viewModel.incrementHotpCounter(account.id)
                     },
-                    onSearchClick = { viewModel.navigateTo(OnyxScreen.Search) },
-                    onAddClick = { viewModel.showAddSheet() }
+                    onAddClick = { viewModel.showAddSheet() },
+                    onSelectFolder = { folderId -> viewModel.setActiveFolder(folderId) },
+                    onCreateFolder = { name -> viewModel.createFolder(name) },
+                    onTogglePin = { account -> viewModel.togglePinAccount(account.id) },
+                    onMoveAccountToFolder = { accountId, folderId ->
+                        viewModel.moveAccountToFolder(accountId, folderId)
+                    },
+                    onSetReorderMode = { enabled -> viewModel.setReorderMode(enabled) },
+                    onCommitReorder = { pinnedIds, regularIds ->
+                        viewModel.commitAccountReorder(pinnedIds, regularIds)
+                    },
+                    onDeleteAccount = { account ->
+                        authenticateMandatory(
+                            context = context,
+                            titleRes = R.string.detail_biometric_delete_title,
+                            subtitle = context.getString(R.string.detail_biometric_delete_subtitle, account.issuer),
+                            onVerified = { viewModel.deleteAccount(account.id) }
+                        )
+                    },
+                    onInlineSearchOpenChange = { open ->
+                        isInlineSearchOpen = open
+                        if (!open) viewModel.clearSearchQuery()
+                    },
+                    onInlineSearchQueryChange = { query ->
+                        viewModel.setSearchQuery(query)
+                    }
                 )
             }
 
@@ -455,7 +523,7 @@ private fun OnyxScreenHost(viewModel: OnyxViewModel) {
                         isInWidget = account.id in widgetSelectedAccountIds,
                         onToggleWidget = { enabled -> viewModel.setAccountInWidget(account.id, enabled) }
                     )
-                } else {
+                } else if (!isAccountsLoading) {
                     viewModel.navigateTo(OnyxScreen.Main)
                 }
             }

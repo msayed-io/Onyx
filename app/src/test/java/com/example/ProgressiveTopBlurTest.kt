@@ -68,7 +68,7 @@ class ProgressiveTopBlurTest {
         composeRule.mainClock.advanceTimeByFrame()
         composeRule.onNodeWithText("Service 1").performTouchInput { swipeUp() }
         composeRule.mainClock.advanceTimeByFrame()
-        composeRule.onNodeWithTag("search_icon_button").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("pf_search_toggle_button").assertIsDisplayed().performClick()
         assertTrue(searchClicked)
     }
 
@@ -93,7 +93,7 @@ class ProgressiveTopBlurTest {
         composeRule.mainClock.advanceTimeByFrame()
         composeRule.onNodeWithText("Service 1").performTouchInput { swipeUp() }
         composeRule.mainClock.advanceTimeByFrame()
-        composeRule.onNodeWithTag("search_icon_button").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("pf_search_toggle_button").assertIsDisplayed().performClick()
         assertTrue(searchClicked)
     }
 

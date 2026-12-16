@@ -34,23 +34,40 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import com.example.R
 import com.example.model.OnyxAccount
+import com.example.ui.theme.AppleContinuousRoundedShape
 import com.example.ui.theme.Label
 import com.example.ui.theme.OnyxAccent
+import com.example.ui.theme.OnyxAccentBright
 import com.example.ui.theme.SecondaryLabel
 import com.example.ui.theme.TertiarySystemBackground
 import com.example.ui.theme.ThmanyahSansFamily
@@ -58,9 +75,10 @@ import com.example.ui.theme.ThmanyahSerifDisplayFamily
 import com.example.ui.theme.ThmanyahSerifTextFamily
 
 /**
- * Lean account row: badge · issuer · code · countdown (or HOTP counter + next button).
+ * Lean account row: badge · issuer (+ optional pin) · code · countdown (or HOTP counter + next button / reorder grip).
  *  - single tap  -> copy (haptic + caller shows the toast)
  *  - double tap  -> open details
+ *  - long press  -> opens Pin & Folders context menu (disabled in reorder mode)
  */
 @Composable
 fun AccountCodeCard(
@@ -71,29 +89,90 @@ fun AccountCodeCard(
     onCopy: () -> Unit,
     onOpenDetails: () -> Unit,
     onIncrementCounter: (() -> Unit)? = null,
+    isPinned: Boolean = false,
+    isReorderMode: Boolean = false,
+    isDragging: Boolean = false,
+    onLongPress: ((rowBoundsInRoot: Rect, pressOffsetInRoot: Offset) -> Unit)? = null,
+    dragHandleModifier: Modifier = Modifier,
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val reducedMotion = rememberReducedMotion()
     val pressScale by animateFloatAsState(
-        targetValue = if (isCopied) 0.985f else 1f,
-        animationSpec = tween(120),
+        targetValue = when {
+            isDragging -> 1.02f
+            isCopied -> 0.985f
+            else -> 1f
+        },
+        animationSpec = tween(effectiveDuration(120, reducedMotion)),
         label = "card_press"
     )
+
+    var rowBounds by remember { mutableStateOf(Rect.Zero) }
+    val latestOnCopy by rememberUpdatedState(onCopy)
+    val latestOnOpenDetails by rememberUpdatedState(onOpenDetails)
+    val latestOnLongPress by rememberUpdatedState(onLongPress)
+    val moreActionsLabel = stringResource(R.string.pf_a11y_more_actions)
+
+    val cardShape = if (isDragging) AppleContinuousRoundedShape(20.dp) else RoundedCornerShape(0.dp)
 
     Row(
         modifier = modifier
             .testTag("account_item_${account.id}")
             .fillMaxWidth()
-            .scale(pressScale)
-            .pointerInput(account.id) {
-                detectTapGestures(
-                    onTap = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onCopy()
-                    },
-                    onDoubleTap = { onOpenDetails() }
-                )
+            .onGloballyPositioned { coords ->
+                rowBounds = coords.boundsInRoot()
             }
+            .scale(pressScale)
+            .then(
+                if (isDragging) {
+                    Modifier
+                        .shadow(18.dp, cardShape, ambientColor = Color.Black.copy(0.55f), spotColor = Color.Black.copy(0.55f))
+                        .clip(cardShape)
+                        .background(TertiarySystemBackground)
+                } else {
+                    Modifier
+                }
+            )
+            .then(
+                if (!isReorderMode && latestOnLongPress != null) {
+                    Modifier.semantics {
+                        customActions = listOf(
+                            CustomAccessibilityAction(label = moreActionsLabel) {
+                                latestOnLongPress?.invoke(rowBounds, rowBounds.center)
+                                true
+                            }
+                        )
+                    }
+                } else {
+                    Modifier
+                }
+            )
+            .then(
+                if (!isReorderMode) {
+                    Modifier.pointerInput(account.id, latestOnLongPress != null) {
+                        detectTapGestures(
+                            onTap = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                latestOnCopy()
+                            },
+                            onDoubleTap = { latestOnOpenDetails() },
+                            onLongPress = if (latestOnLongPress != null) {
+                                { localOffset ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    val rootPoint = Offset(
+                                        x = rowBounds.left + localOffset.x,
+                                        y = rowBounds.top + localOffset.y
+                                    )
+                                    latestOnLongPress?.invoke(rowBounds, rootPoint)
+                                }
+                            } else null
+                        )
+                    }
+                } else {
+                    Modifier
+                }
+            )
             .padding(horizontal = 16.dp, vertical = 16.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -120,15 +199,30 @@ fun AccountCodeCard(
             Spacer(modifier = Modifier.width(12.dp))
 
             Column {
-                Text(
-                    text = account.issuer,
-                    fontFamily = ThmanyahSansFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 16.sp,
-                    color = Label,
-                    maxLines = 1,
-                    style = TextStyle(textDirection = TextDirection.ContentOrLtr)
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = account.issuer,
+                        fontFamily = ThmanyahSansFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 16.sp,
+                        color = Label,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = TextStyle(textDirection = TextDirection.ContentOrLtr),
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (isPinned) {
+                        Spacer(modifier = Modifier.width(7.dp))
+                        Icon(
+                            painter = painterResource(R.drawable.ic_pf_pin),
+                            contentDescription = null,
+                            tint = OnyxAccentBright,
+                            modifier = Modifier
+                                .size(13.dp)
+                                .testTag("account_pin_icon_${account.id}")
+                        )
+                    }
+                }
                 if (account.isHotp) {
                     Text(
                         text = "${stringResource(R.string.type_hotp)} · #${account.counter}",
@@ -151,7 +245,40 @@ fun AccountCodeCard(
 
         Spacer(modifier = Modifier.width(12.dp))
 
-        if (account.isHotp) {
+        if (isReorderMode) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Text(
+                        text = formattedCode,
+                        fontFamily = ThmanyahSansFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp,
+                        letterSpacing = 1.sp,
+                        color = SecondaryLabel,
+                        style = TextStyle(fontFeatureSettings = "tnum")
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                val gripCd = stringResource(R.string.pf_drag_to_reorder_cd)
+                Box(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .then(dragHandleModifier)
+                        .semantics { contentDescription = gripCd }
+                        .testTag("reorder_grip_${account.id}"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_pf_grip),
+                        contentDescription = gripCd,
+                        tint = SecondaryLabel,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        } else if (account.isHotp) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     Text(

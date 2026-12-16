@@ -416,4 +416,37 @@
     <string name="quick_tile_label">رموز التحقق</string>
     <string name="quick_tile_subtitle_active">المس للكشف</string>
     <string name="quick_tile_subtitle_empty">فتح Onyx</string>
+
+    <!-- Pin & Folders -->
+    <string name="pf_categories_cd">التصنيفات</string>
+    <string name="pf_done_cd">تم</string>
+    <string name="pf_search_cd">بحث</string>
+    <string name="pf_search_placeholder">ابحث في الحسابات</string>
+    <string name="pf_filter_all">الكل</string>
+    <string name="pf_new_folder">مجلد جديد</string>
+    <string name="pf_section_pinned">المثبّتة</string>
+    <string name="pf_section_accounts">الحسابات</string>
+    <string name="pf_pin_to_top">تثبيت في القمة</string>
+    <string name="pf_unpin">إلغاء التثبيت</string>
+    <string name="pf_pinned_limit_toast">يمكن تثبيت 3 حسابات فقط</string>
+    <string name="pf_pinned_toast">تم التثبيت في القمة</string>
+    <string name="pf_unpinned_toast">أُلغي التثبيت</string>
+    <string name="pf_copy_code">نسخ الرمز</string>
+    <string name="pf_move_to_folder">نقل إلى مجلد</string>
+    <string name="pf_no_folder">بدون مجلد</string>
+    <string name="pf_moved_to_folder_toast">نُقل إلى «%1$s»</string>
+    <string name="pf_reorder">إعادة الترتيب</string>
+    <string name="pf_drag_to_reorder_cd">اسحب لإعادة الترتيب</string>
+    <string name="pf_reorder_subline">اسحب الأيقونة لإعادة الترتيب</string>
+    <string name="pf_folder_subline">%1$s · %2$d حساب</string>
+    <string name="pf_empty_folder">لا توجد حسابات هنا</string>
+    <string name="pf_delete_account">حذف الحساب</string>
+    <string name="pf_new_folder_created_toast">تم إنشاء «%1$s»</string>
+    <string name="pf_create_folder_title">مجلد جديد</string>
+    <string name="pf_create_folder_placeholder">اسم المجلد</string>
+    <string name="pf_create_folder_confirm">إنشاء</string>
+    <string name="pf_create_folder_error_empty">أدخل اسم المجلد</string>
+    <string name="pf_create_folder_error_duplicate">يوجد مجلد بهذا الاسم</string>
+    <string name="pf_create_folder_error_max_length">الحد الأقصى 24 حرفاً</string>
+    <string name="pf_a11y_more_actions">خيارات الحساب</string>
 </resources>

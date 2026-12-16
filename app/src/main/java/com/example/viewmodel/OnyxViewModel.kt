@@ -20,7 +20,13 @@ import com.example.model.OnyxAccount
 import com.example.model.TrashedAccount
 import com.example.security.SecurityPreferences
 import com.example.data.AccountsStore
+import com.example.data.FolderValidationResult
+import com.example.data.OnyxFolder
+import com.example.data.PinFoldersMerger
+import com.example.data.PinFoldersState
+import com.example.data.PinFoldersStore
 import com.example.data.ProfileStore
+import com.example.data.TogglePinResult
 import com.example.data.TrashStore
 import com.example.vault.BackupHealthTracker
 import com.example.vault.OnyxVault
@@ -70,6 +76,7 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
     private val securityPrefs = SecurityPreferences(application)
     private val accountsStore = AccountsStore(application)
     private val trashStore = TrashStore(application)
+    private val pinFoldersStore = PinFoldersStore(application)
     private val profileStore = ProfileStore(application)
     private val backupHealthTracker = BackupHealthTracker(application)
     val vaultFolders = VaultFolderManager(application)
@@ -77,6 +84,19 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _accounts = MutableStateFlow<List<OnyxAccount>>(emptyList())
     val accounts: StateFlow<List<OnyxAccount>> = _accounts.asStateFlow()
+
+    private val _pinFoldersState = MutableStateFlow(PinFoldersState())
+    val pinFoldersState: StateFlow<PinFoldersState> = _pinFoldersState.asStateFlow()
+
+    // Active folder filter is transient per session (always starts at null = "الكل").
+    private val _activeFolderId = MutableStateFlow<String?>(null)
+    val activeFolderId: StateFlow<String?> = _activeFolderId.asStateFlow()
+
+    private val _isReorderMode = MutableStateFlow(false)
+    val isReorderMode: StateFlow<Boolean> = _isReorderMode.asStateFlow()
+
+    private val _mainToastMessage = MutableStateFlow<String?>(null)
+    val mainToastMessage: StateFlow<String?> = _mainToastMessage.asStateFlow()
 
     private val _trashedAccounts = MutableStateFlow<List<TrashedAccount>>(emptyList())
     val trashedAccounts: StateFlow<List<TrashedAccount>> = _trashedAccounts.asStateFlow()
@@ -132,6 +152,8 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
     private val storeMutex = Mutex()
     @Volatile
     private var hasLocalAccountMutation = false
+    @Volatile
+    private var hasLocalPinFoldersMutation = false
 
     private val _isAccountsLoading = MutableStateFlow(true)
     val isAccountsLoading: StateFlow<Boolean> = _isAccountsLoading.asStateFlow()
@@ -152,6 +174,13 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
                     Log.e("OnyxViewModel", "Failed to load trashed accounts from encrypted store", it)
                 }.getOrDefault(emptyList())
             }
+            val loadedPinFolders = withContext(Dispatchers.IO) {
+                runCatching {
+                    storeMutex.withLock { pinFoldersStore.load() }
+                }.onFailure {
+                    Log.e("OnyxViewModel", "Failed to load pin/folders metadata", it)
+                }.getOrDefault(PinFoldersState())
+            }
             if (!hasLocalAccountMutation) {
                 _accounts.value = loaded
                 _trashedAccounts.value = loadedTrash
@@ -170,6 +199,9 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
                 if (loadedTrash.isNotEmpty() && _trashedAccounts.value.isEmpty()) {
                     _trashedAccounts.value = loadedTrash
                 }
+            }
+            if (!hasLocalPinFoldersMutation) {
+                _pinFoldersState.value = loadedPinFolders
             }
             _isAccountsLoading.value = false
             syncWidgetsWithAccounts(_accounts.value, pruneMissing = true)
@@ -219,7 +251,119 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun persistPinFoldersAsync(snapshot: PinFoldersState) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                storeMutex.withLock {
+                    pinFoldersStore.save(snapshot)
+                }
+            }.onFailure {
+                Log.e("OnyxViewModel", "Failed to persist pin/folders metadata", it)
+            }
+        }
+    }
+
+    private var mainToastJob: Job? = null
+
+    fun showMainToast(message: String) {
+        _copiedCodeId.value = null
+        _mainToastMessage.value = message
+        mainToastJob?.cancel()
+        mainToastJob = viewModelScope.launch {
+            delay(1800)
+            if (_mainToastMessage.value == message) {
+                _mainToastMessage.value = null
+            }
+        }
+    }
+
+    fun setActiveFolder(folderId: String?) {
+        val valid = if (folderId == null) {
+            null
+        } else {
+            folderId.takeIf { id -> _pinFoldersState.value.folders.any { it.id == id } }
+        }
+        _activeFolderId.value = valid
+    }
+
+    fun setReorderMode(enabled: Boolean) {
+        _isReorderMode.value = enabled
+        if (enabled) {
+            _searchQuery.value = ""
+        }
+    }
+
+    fun createFolder(rawName: String): FolderValidationResult {
+        val app = getApplication<Application>()
+        val current = _pinFoldersState.value
+        val result = PinFoldersMerger.validateFolderName(rawName, current.folders)
+        if (result is FolderValidationResult.Valid) {
+            hasLocalPinFoldersMutation = true
+            val (updated, created) = PinFoldersMerger.createFolder(current, result.normalizedName)
+            _pinFoldersState.value = updated
+            _activeFolderId.value = created.id
+            persistPinFoldersAsync(updated)
+            showMainToast(app.getString(R.string.pf_new_folder_created_toast, created.name))
+        }
+        return result
+    }
+
+    fun togglePinAccount(accountId: String) {
+        val app = getApplication<Application>()
+        val activeIds = _accounts.value.map { it.id }.toSet()
+        if (accountId !in activeIds) return
+        hasLocalPinFoldersMutation = true
+        when (val res = PinFoldersMerger.togglePin(_pinFoldersState.value, accountId, activeIds)) {
+            is TogglePinResult.Pinned -> {
+                _pinFoldersState.value = res.state
+                persistPinFoldersAsync(res.state)
+                showMainToast(app.getString(R.string.pf_pinned_toast))
+            }
+            is TogglePinResult.Unpinned -> {
+                _pinFoldersState.value = res.state
+                persistPinFoldersAsync(res.state)
+                showMainToast(app.getString(R.string.pf_unpinned_toast))
+            }
+            is TogglePinResult.LimitReached -> {
+                showMainToast(app.getString(R.string.pf_pinned_limit_toast))
+            }
+        }
+    }
+
+    fun moveAccountToFolder(accountId: String, folderId: String?) {
+        val app = getApplication<Application>()
+        val current = _pinFoldersState.value
+        hasLocalPinFoldersMutation = true
+        val updated = PinFoldersMerger.moveToFolder(current, accountId, folderId)
+        _pinFoldersState.value = updated
+        persistPinFoldersAsync(updated)
+        if (folderId != null) {
+            val folderName = updated.folders.firstOrNull { it.id == folderId }?.name
+            if (folderName != null) {
+                showMainToast(app.getString(R.string.pf_moved_to_folder_toast, folderName))
+            }
+        }
+    }
+
+    fun commitAccountReorder(
+        reorderedPinnedIds: List<String>,
+        reorderedRegularIds: List<String>
+    ) {
+        hasLocalPinFoldersMutation = true
+        val updated = PinFoldersMerger.applyViewReorder(
+            accounts = _accounts.value,
+            state = _pinFoldersState.value,
+            reorderedPinnedIds = reorderedPinnedIds,
+            reorderedRegularIds = reorderedRegularIds
+        )
+        _pinFoldersState.value = updated
+        persistPinFoldersAsync(updated)
+    }
+
     fun navigateTo(screen: OnyxScreen) {
+        if (screen !is OnyxScreen.Main) {
+            _isReorderMode.value = false
+        }
         _currentScreen.value = screen
     }
 
@@ -276,6 +420,13 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
         _currentScreen.value = OnyxScreen.Main
     }
 
+    /** Called ONLY after biometric verification and single-use Quick Tile token consumption. */
+    fun unlockToWidgetDetail(accountId: String) {
+        backgroundedAt = -1L
+        securityPrefs.isFirstLaunch = false
+        _currentScreen.value = OnyxScreen.CodeDetail(accountId)
+    }
+
     fun lock() {
         if (_biometricEnabled.value) _currentScreen.value = OnyxScreen.Lock
     }
@@ -298,10 +449,20 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
     fun onAppForegrounded() {
         val now = System.currentTimeMillis()
         val currentTrash = _trashedAccounts.value
+        val expiredTrash = currentTrash.filter { it.isExpired(now) }
         val activeTrash = currentTrash.filterNot { it.isExpired(now) }
         if (activeTrash.size != currentTrash.size) {
             _trashedAccounts.value = activeTrash
             persistTrashAsync(activeTrash)
+            if (expiredTrash.isNotEmpty()) {
+                hasLocalPinFoldersMutation = true
+                var meta = _pinFoldersState.value
+                expiredTrash.forEach { expired ->
+                    meta = PinFoldersMerger.removeAccountPermanently(meta, expired.account.id)
+                }
+                _pinFoldersState.value = meta
+                persistPinFoldersAsync(meta)
+            }
         }
         if (backupHealthTracker.shouldRunScheduledBackup(_accounts.value)) {
             runAutoBackup(force = false)
@@ -362,6 +523,8 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
         }
         clipboard.setPrimaryClip(clip)
 
+        _mainToastMessage.value = null
+        mainToastJob?.cancel()
         _copiedCodeId.value = account.id
         viewModelScope.launch {
             delay(1600)
@@ -564,8 +727,16 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
 
         _accounts.value = updatedActive
         _trashedAccounts.value = updatedTrash
+        hasLocalPinFoldersMutation = true
+        val updatedMeta = PinFoldersMerger.onAccountMovedToTrash(_pinFoldersState.value, accountId)
+        _pinFoldersState.value = updatedMeta
+        if (updatedActive.isEmpty()) {
+            _isReorderMode.value = false
+            _activeFolderId.value = null
+        }
         persistAccountsAsync(updatedActive)
         persistTrashAsync(updatedTrash)
+        persistPinFoldersAsync(updatedMeta)
 
         showUserMessage(getApplication<Application>().getString(R.string.trash_moved_toast))
         _currentScreen.value = if (updatedActive.isEmpty()) OnyxScreen.EmptyState else OnyxScreen.Main
@@ -590,9 +761,13 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteFromTrashPermanently(accountId: String) {
         hasLocalAccountMutation = true
+        hasLocalPinFoldersMutation = true
         val updatedTrash = _trashedAccounts.value.filterNot { it.account.id == accountId }
+        val updatedMeta = PinFoldersMerger.removeAccountPermanently(_pinFoldersState.value, accountId)
         _trashedAccounts.value = updatedTrash
+        _pinFoldersState.value = updatedMeta
         persistTrashAsync(updatedTrash)
+        persistPinFoldersAsync(updatedMeta)
 
         showUserMessage(getApplication<Application>().getString(R.string.trash_deleted_forever_toast))
         if (_currentScreen.value is OnyxScreen.TrashDetail) {
@@ -602,8 +777,13 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearAllAccounts() {
         hasLocalAccountMutation = true
+        hasLocalPinFoldersMutation = true
         _accounts.value = emptyList()
         _trashedAccounts.value = emptyList()
+        _pinFoldersState.value = PinFoldersState()
+        _activeFolderId.value = null
+        _isReorderMode.value = false
+        _mainToastMessage.value = null
         _copiedCodeId.value = null
         _revealedCodeId.value = null
         _searchQuery.value = ""
@@ -617,6 +797,7 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
                 storeMutex.withLock {
                     accountsStore.wipeAll()
                     trashStore.wipeAll()
+                    pinFoldersStore.wipeAll()
                 }
             }.onFailure {
                 Log.e("OnyxViewModel", "Failed to wipe accounts store", it)
@@ -1019,8 +1200,13 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
     fun wipeAllAccountsAfterExport() {
         val app = getApplication<Application>()
         hasLocalAccountMutation = true
+        hasLocalPinFoldersMutation = true
         _accounts.value = emptyList()
         _trashedAccounts.value = emptyList()
+        _pinFoldersState.value = PinFoldersState()
+        _activeFolderId.value = null
+        _isReorderMode.value = false
+        _mainToastMessage.value = null
         _copiedCodeId.value = null
         _revealedCodeId.value = null
         _searchQuery.value = ""
@@ -1036,6 +1222,7 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
                 storeMutex.withLock {
                     accountsStore.wipeAll()
                     trashStore.wipeAll()
+                    pinFoldersStore.wipeAll()
                 }
             }.onFailure {
                 Log.e("OnyxViewModel", "Failed to wipe accounts store after export", it)

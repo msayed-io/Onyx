@@ -4,20 +4,12 @@
     android:height="30dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- Soft dark contrast halo behind padlock strokes -->
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M6,11 H18 A2,2 0 0 1 20,13 V19 A2,2 0 0 1 18,21 H6 A2,2 0 0 1 4,19 V13 A2,2 0 0 1 6,11 Z M8,11 V7 a4,4 0 0 1 8,0 v4"
-        android:strokeWidth="4.0"
-        android:strokeColor="#CC000000"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-    <!-- Crisp Onyx Copper padlock icon matching HTML SVG geometry -->
+    <!-- Crisp 1.8 stroke padlock matching widgets-live.html SVG with no black outline -->
     <path
         android:fillColor="#00000000"
         android:pathData="M6,11 H18 A2,2 0 0 1 20,13 V19 A2,2 0 0 1 18,21 H6 A2,2 0 0 1 4,19 V13 A2,2 0 0 1 6,11 Z M8,11 V7 a4,4 0 0 1 8,0 v4"
         android:strokeWidth="1.8"
-        android:strokeColor="#FFEC722B"
+        android:strokeColor="#FFFF9A57"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
 </vector>

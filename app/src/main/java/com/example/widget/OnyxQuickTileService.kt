@@ -98,6 +98,7 @@ class OnyxQuickTileService : TileService() {
                     )
                     putExtra(WidgetIntents.EXTRA_WIDGET_MODE, WidgetIntents.MODE_LARGE)
                     putExtra(WidgetIntents.EXTRA_INITIAL_SLOT, state.activeSlotIndex)
+                    putExtra(WidgetIntents.EXTRA_QUICK_TILE_DETAIL, true)
                 }
             } else {
                 Intent(context, MainActivity::class.java).apply {

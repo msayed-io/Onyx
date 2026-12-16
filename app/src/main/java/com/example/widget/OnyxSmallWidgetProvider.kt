@@ -3,13 +3,19 @@ package com.example.widget
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 
 /**
- * Onyx Small (2x2) Home Screen Widget provider.
- * Displays active selected account header + blurred 2-line ghost + padlock trigger.
+ * Onyx Small (1:1) Home Screen Widget provider.
+ * Supports locked masked preview and in-widget biometric reveal / copy / relock.
  */
 class OnyxSmallWidgetProvider : AppWidgetProvider() {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        OnyxLargeWidgetProvider.handleWidgetAction(context, intent)
+    }
 
     override fun onUpdate(
         context: Context,
@@ -43,5 +49,10 @@ class OnyxSmallWidgetProvider : AppWidgetProvider() {
             state = state
         )
         appWidgetManager.updateAppWidget(appWidgetId, rv)
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        OnyxLargeWidgetProvider.cleanupIfAllWidgetsRemoved(context)
     }
 }

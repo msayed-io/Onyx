@@ -9,6 +9,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.example.model.OnyxAccount
@@ -16,8 +17,11 @@ import com.example.widget.OnyxLargeWidgetProvider
 import com.example.widget.OnyxSmallWidgetProvider
 import com.example.widget.OnyxWidgetRenderer
 import com.example.widget.WidgetAccountsResolver
+import com.example.widget.WidgetCanvasRenderer
 import com.example.widget.WidgetGhostBitmaps
 import com.example.widget.WidgetIntents
+import com.example.widget.WidgetRelockScheduler
+import com.example.widget.WidgetRevealSession
 import com.example.widget.WidgetSelectionStore
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -47,14 +51,21 @@ class OnyxWidgetStage3Test {
         context = ApplicationProvider.getApplicationContext()
         context.getSharedPreferences(WidgetSelectionStore.PREFS_NAME, Context.MODE_PRIVATE)
             .edit().clear().commit()
+        WidgetRevealSession.resetForTesting(context)
+        WidgetRelockScheduler.disableBackgroundSchedulingForTesting = true
         WidgetAccountsResolver.clearInProcessAccountsForTesting()
         WidgetGhostBitmaps.clearCacheForTesting()
+        WidgetCanvasRenderer.clearCacheForTesting()
     }
 
     @After
     fun tearDown() {
+        WidgetRevealSession.resetForTesting(context)
+        WidgetRelockScheduler.resetForTesting(context)
+        WidgetRelockScheduler.disableBackgroundSchedulingForTesting = false
         WidgetAccountsResolver.clearInProcessAccountsForTesting()
         WidgetGhostBitmaps.clearCacheForTesting()
+        WidgetCanvasRenderer.clearCacheForTesting()
     }
 
     @Test
@@ -80,19 +91,22 @@ class OnyxWidgetStage3Test {
         assertNotNull(shadowOf(manager).getViewFor(101))
         assertNotNull(shadowOf(manager).getViewFor(202))
 
-        // Apply directly to ViewGroup at API 29 -> catches any hidden ActionException
         val state0 = WidgetAccountsResolver.resolveSelectedSummaries(context)
         val builtLarge0 = OnyxWidgetRenderer.renderLargeWidget(context, 101, null, state0)
-        val container = FrameLayout(context)
-        val inflatedLarge0 = builtLarge0.apply(context, container)
+        val inflatedLarge0 = builtLarge0.apply(context, FrameLayout(context))
 
         assertEquals("GitHub", inflatedLarge0.findViewById<TextView>(R.id.widget_large_issuer).text.toString())
         assertEquals("octocat@github.com", inflatedLarge0.findViewById<TextView>(R.id.widget_large_user).text.toString())
-        assertEquals("G", inflatedLarge0.findViewById<TextView>(R.id.widget_slot_0_circle).text.toString())
-        assertEquals("G", inflatedLarge0.findViewById<TextView>(R.id.widget_slot_1_circle).text.toString())
-        assertEquals("C", inflatedLarge0.findViewById<TextView>(R.id.widget_slot_2_circle).text.toString())
+        assertNotNull(inflatedLarge0.findViewById<ImageView>(R.id.widget_large_letter_img).drawable)
+        assertNotNull(inflatedLarge0.findViewById<ImageView>(R.id.widget_slot_0_img).drawable)
+        assertNotNull(inflatedLarge0.findViewById<ImageView>(R.id.widget_slot_1_img).drawable)
+        assertNotNull(inflatedLarge0.findViewById<ImageView>(R.id.widget_slot_2_img).drawable)
+        assertTrue(inflatedLarge0.findViewById<View>(R.id.widget_large_who).hasOnClickListeners())
+        assertTrue(inflatedLarge0.findViewById<View>(R.id.widget_large_stage).hasOnClickListeners())
+        assertTrue(inflatedLarge0.findViewById<View>(R.id.widget_large_unlock_btn).hasOnClickListeners())
+        assertEquals(View.GONE, inflatedLarge0.findViewById<View>(R.id.widget_large_live_code).visibility)
 
-        // No real OTP code digits anywhere in widget views
+        // No real OTP code digits or secrets anywhere in locked widget views
         val collectedText = collectAllViewTexts(inflatedLarge0)
         assertFalse(collectedText.contains("JBSWY3DPEHPK3PXP"))
         assertFalse(collectedText.matches(Regex(".*\\b\\d{6}\\b.*")))
@@ -115,6 +129,9 @@ class OnyxWidgetStage3Test {
             .apply(context, FrameLayout(context))
         assertEquals("Cloudflare", inflatedLarge2.findViewById<TextView>(R.id.widget_large_issuer).text.toString())
         assertEquals("Cloudflare", inflatedSmall2.findViewById<TextView>(R.id.widget_small_issuer).text.toString())
+        assertNotNull(inflatedSmall2.findViewById<ImageView>(R.id.widget_small_letter_img).drawable)
+        assertTrue(inflatedSmall2.findViewById<View>(R.id.widget_small_who).hasOnClickListeners())
+        assertTrue(inflatedSmall2.findViewById<View>(R.id.widget_small_stage).hasOnClickListeners())
 
         // Compact width resize switches cleanly to compact layout on API 29
         val compactOptions = Bundle().apply {
@@ -127,25 +144,30 @@ class OnyxWidgetStage3Test {
 
     @Test
     @Config(sdk = [34], qualifiers = "ar")
-    fun `API 34 Sized RemoteViews, empty state routing to MainActivity, and ghost bitmap memory budget`() {
-        // 1. Verify ghost bitmaps stay strictly under 100 KB each (<7% of 6*w*h ceiling)
+    fun `API 34 Sized RemoteViews, empty 3-dot state, unused slot GONE, and ghost bitmap memory budget`() {
         val largeGhost = WidgetGhostBitmaps.getLargeGhostBitmap(context)
         val smallGhost = WidgetGhostBitmaps.getSmallGhostBitmap(context)
+        assertEquals(248, largeGhost.width)
+        assertEquals(80, largeGhost.height)
+        assertEquals(150, smallGhost.width)
+        assertEquals(100, smallGhost.height)
         assertTrue(largeGhost.allocationByteCount < 100_000)
         assertTrue(smallGhost.allocationByteCount < 100_000)
 
-        // 2. Empty state shows Arabic empty label and routes unlock tap to MainActivity
+        // Empty state shows Arabic empty label and 3 visible muted placeholder dots
         WidgetAccountsResolver.testAccountsProvider = { emptyList() }
         val emptyState = WidgetAccountsResolver.resolveSelectedSummaries(context)
         val emptyLarge = OnyxWidgetRenderer.buildLargeRemoteViews(context, 1, emptyState, isCompact = false)
         val emptyInflated = emptyLarge.apply(context, FrameLayout(context))
         assertEquals(context.getString(R.string.no_accounts), emptyInflated.findViewById<TextView>(R.id.widget_large_issuer).text.toString())
-        assertEquals("", emptyInflated.findViewById<TextView>(R.id.widget_slot_0_circle).text.toString())
+        assertEquals(View.VISIBLE, emptyInflated.findViewById<View>(R.id.widget_slot_0).visibility)
+        assertEquals(View.VISIBLE, emptyInflated.findViewById<View>(R.id.widget_slot_1).visibility)
+        assertEquals(View.VISIBLE, emptyInflated.findViewById<View>(R.id.widget_slot_2).visibility)
+        assertTrue(emptyInflated.findViewById<View>(R.id.widget_large_unlock_btn).hasOnClickListeners())
+        assertTrue(emptyInflated.findViewById<View>(R.id.widget_large_who).hasOnClickListeners())
+        assertTrue(emptyInflated.findViewById<View>(R.id.widget_large_stage).hasOnClickListeners())
 
-        val unlockBtn = emptyInflated.findViewById<View>(R.id.widget_large_unlock_btn)
-        assertTrue(unlockBtn.hasOnClickListeners())
-
-        // 3. Populated state at API 34 produces multi-size RemoteViews & immutable PendingIntents without secrets
+        // Populated with 1 account -> slot 0 VISIBLE, slots 1 & 2 GONE; immutable PendingIntents without secrets
         WidgetAccountsResolver.testAccountsProvider = { sampleAccounts }
         val store = WidgetSelectionStore(context)
         store.setAccountEnabled("id_1", true)
@@ -155,8 +177,11 @@ class OnyxWidgetStage3Test {
         val sizedSmall = OnyxWidgetRenderer.renderSmallWidget(context, 12, null, activeState)
         val largeInflated34 = sizedLarge.apply(context, FrameLayout(context))
         val smallInflated34 = sizedSmall.apply(context, FrameLayout(context))
-        assertNotNull(largeInflated34.findViewById<TextView>(R.id.widget_large_issuer))
-        assertNotNull(smallInflated34.findViewById<TextView>(R.id.widget_small_issuer))
+        assertEquals(View.VISIBLE, largeInflated34.findViewById<View>(R.id.widget_slot_0).visibility)
+        assertEquals(View.GONE, largeInflated34.findViewById<View>(R.id.widget_slot_1).visibility)
+        assertEquals(View.GONE, largeInflated34.findViewById<View>(R.id.widget_slot_2).visibility)
+        assertNotNull(largeInflated34.findViewById<ImageView>(R.id.widget_large_bg).drawable)
+        assertNotNull(smallInflated34.findViewById<ImageView>(R.id.widget_small_bg).drawable)
 
         val revealPi: PendingIntent = WidgetIntents.revealIntent(context, WidgetIntents.MODE_LARGE, 0, 11)
         val shadowPi = shadowOf(revealPi)

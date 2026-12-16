@@ -396,4 +396,37 @@
     <string name="quick_tile_label">Verification Codes</string>
     <string name="quick_tile_subtitle_active">Tap to reveal</string>
     <string name="quick_tile_subtitle_empty">Open Onyx</string>
+
+    <!-- Pin & Folders -->
+    <string name="pf_categories_cd">Categories</string>
+    <string name="pf_done_cd">Done</string>
+    <string name="pf_search_cd">Search</string>
+    <string name="pf_search_placeholder">Search accounts</string>
+    <string name="pf_filter_all">All</string>
+    <string name="pf_new_folder">New folder</string>
+    <string name="pf_section_pinned">Pinned</string>
+    <string name="pf_section_accounts">Accounts</string>
+    <string name="pf_pin_to_top">Pin to top</string>
+    <string name="pf_unpin">Unpin</string>
+    <string name="pf_pinned_limit_toast">Only 3 accounts can be pinned</string>
+    <string name="pf_pinned_toast">Pinned to top</string>
+    <string name="pf_unpinned_toast">Unpinned</string>
+    <string name="pf_copy_code">Copy code</string>
+    <string name="pf_move_to_folder">Move to folder</string>
+    <string name="pf_no_folder">No folder</string>
+    <string name="pf_moved_to_folder_toast">Moved to “%1$s”</string>
+    <string name="pf_reorder">Reorder</string>
+    <string name="pf_drag_to_reorder_cd">Drag to reorder</string>
+    <string name="pf_reorder_subline">Drag the handle to reorder</string>
+    <string name="pf_folder_subline">%1$s · %2$d accounts</string>
+    <string name="pf_empty_folder">No accounts here</string>
+    <string name="pf_delete_account">Delete account</string>
+    <string name="pf_new_folder_created_toast">Created “%1$s”</string>
+    <string name="pf_create_folder_title">New folder</string>
+    <string name="pf_create_folder_placeholder">Folder name</string>
+    <string name="pf_create_folder_confirm">Create</string>
+    <string name="pf_create_folder_error_empty">Enter a folder name</string>
+    <string name="pf_create_folder_error_duplicate">A folder with this name already exists</string>
+    <string name="pf_create_folder_error_max_length">Maximum 24 characters</string>
+    <string name="pf_a11y_more_actions">Account actions</string>
 </resources>
