@@ -182,7 +182,8 @@ class BackupHealthTracker(context: Context) {
         private const val SCHEDULED_INTERVAL_MS = 24L * 60L * 60L * 1000L
 
         fun accountFingerprint(account: OnyxAccount): String {
-            val base = "${account.id}|${account.issuer}|${account.accountName}|${account.secret}|${account.algorithm}|${account.digits}|${account.period}"
+            val baseCore = "${account.id}|${account.issuer}|${account.accountName}|${account.secret}|${account.algorithm}|${account.digits}|${account.period}"
+            val base = if (account.displayName.isNotBlank()) "$baseCore|${account.displayName.trim()}" else baseCore
             val raw = if (!account.isTotp || account.counter != 0L) {
                 "$base|${OnyxAccount.normalizeType(account.type)}|${account.counter}"
             } else {

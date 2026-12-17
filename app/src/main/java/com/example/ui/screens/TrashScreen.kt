@@ -61,6 +61,7 @@ import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.compose.ui.zIndex
 import com.example.R
 import com.example.model.TrashedAccount
+import com.example.ui.components.AccountAvatar
 import com.example.ui.components.CapsuleCloseButton
 import com.example.ui.components.CardShape
 import com.example.ui.components.ConfigureEdgeToEdgeDialogWindow
@@ -225,26 +226,18 @@ fun TrashScreen(
                                         .weight(1f)
                                         .padding(end = 10.dp)
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .onyxCardSurface(shape = CircleShape, elevated = true),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = account.badgeLetter,
-                                            fontFamily = ThmanyahSerifDisplayFamily,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 16.sp,
-                                            color = Label
-                                        )
-                                    }
+                                    AccountAvatar(
+                                        account = account,
+                                        size = 40.dp,
+                                        badgeFontSize = 16.sp,
+                                        testTagPrefix = "trash_avatar_${account.id}"
+                                    )
 
                                     Spacer(modifier = Modifier.width(12.dp))
 
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = account.issuer,
+                                            text = account.displayTitle,
                                             fontFamily = ThmanyahSansFamily,
                                             fontWeight = FontWeight.SemiBold,
                                             fontSize = 16.sp,
@@ -339,7 +332,7 @@ fun TrashScreen(
                 title = {
                     ConfigureEdgeToEdgeDialogWindow()
                     Text(
-                        text = stringResource(R.string.trash_delete_confirm_title, target.account.issuer),
+                        text = stringResource(R.string.trash_delete_confirm_title, target.account.displayTitle),
                         fontFamily = ThmanyahSerifDisplayFamily,
                         fontWeight = FontWeight.Bold,
                         color = Label

@@ -1,6 +1,11 @@
 package com.example.ui.screens
 
 import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,10 +15,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.RestoreFromTrash
@@ -30,6 +38,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -42,16 +51,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -63,22 +78,28 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.compose.ui.zIndex
 import com.example.R
+import com.example.brandicons.BrandIconRegistry
 import com.example.crypto.OtpAuthUriBuilder
 import com.example.crypto.QrCodeGenerator
 import com.example.crypto.TotpGenerator
 import com.example.model.OnyxAccount
+import com.example.ui.components.AccountAvatar
 import com.example.ui.components.CapsuleCloseButton
 import com.example.ui.components.CardShape
 import com.example.ui.components.ConfigureEdgeToEdgeDialogWindow
 import com.example.ui.components.FloatingHeaderCapsule
 import com.example.ui.components.IosSwitch
+import com.example.ui.components.MenuItemSpec
 import com.example.ui.components.OnyxAtmosphericBackground
 import com.example.ui.components.OnyxCodeTimerGlow
+import com.example.ui.components.OnyxDropdownMenuOverlay
 import com.example.ui.components.OnyxHorizontalText
 import com.example.ui.components.ProgressiveTopBlurOverlay
 import com.example.ui.components.onyxCardSurface
 import com.example.ui.components.progressiveTopBlurContent
 import com.example.ui.theme.*
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -96,6 +117,10 @@ fun CodeDetailScreen(
     onIncrementHotp: () -> Unit = {},
     isInWidget: Boolean = false,
     onToggleWidget: (Boolean) -> Unit = {},
+    onPickCustomIcon: (Uri) -> Unit = {},
+    onUseBrandIcon: () -> Unit = {},
+    onRemoveIcon: () -> Unit = {},
+    onSystemPickerLaunched: () -> Unit = {},
     isTrashed: Boolean = false,
     trashedDaysRemaining: Int? = null,
     onRestoreFromTrash: () -> Unit = {},
@@ -113,6 +138,20 @@ fun CodeDetailScreen(
     val formattedCode = code?.let { TotpGenerator.formatCodeWithDot(it) } ?: invalidCodeLabel
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showSecretSheet by remember(account.id) { mutableStateOf(false) }
+    var showIconMenu by remember(account.id) { mutableStateOf(false) }
+    var avatarBoundsInRoot by remember { mutableStateOf(Rect.Zero) }
+    val matchedBrand = remember(account.issuer, account.accountName) { BrandIconRegistry.match(account) }
+    val hazeState = remember { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) HazeState() else null }
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            onPickCustomIcon(uri)
+        }
+    }
+    val launchPhotoPicker: () -> Unit = {
+        onSystemPickerLaunched()
+        photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+
     val remainingSeconds = TotpGenerator.getRemainingSeconds(account.effectivePeriod, currentTimeSeconds)
 
     val bgColor = MaterialTheme.colorScheme.background
@@ -125,8 +164,17 @@ fun CodeDetailScreen(
         .calculateTopPadding()
         .coerceAtLeast(14.dp)
 
+    Box(modifier = modifier.fillMaxSize()) {
     OnyxAtmosphericBackground(
-        modifier = modifier,
+        modifier = Modifier
+            .fillMaxSize()
+            .then(
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && hazeState != null) {
+                    Modifier.hazeSource(hazeState)
+                } else {
+                    Modifier
+                }
+            ),
         topGlowIntensity = 1.05f
     ) {
         var contentAreaWidthPx by remember { mutableFloatStateOf(0f) }
@@ -298,18 +346,32 @@ fun CodeDetailScreen(
                 horizontalArrangement = Arrangement.Center,
                 modifier = Modifier.fillMaxWidth()
             ) {
+                val customizeCd = stringResource(R.string.cd_customize_account_icon)
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
-                        .background(TertiarySystemBackground, OnyxShapes.InnerBadge),
+                        .onGloballyPositioned { avatarBoundsInRoot = it.boundsInRoot() }
+                        .then(
+                            if (!isTrashed) {
+                                Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(CircleShape)
+                                    .clickable(
+                                        role = Role.Button,
+                                        onClickLabel = customizeCd
+                                    ) { showIconMenu = true }
+                                    .semantics { contentDescription = customizeCd }
+                                    .testTag("detail_account_avatar_button")
+                            } else {
+                                Modifier
+                            }
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = account.badgeLetter,
-                        fontFamily = ThmanyahSerifDisplayFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
-                        color = Label
+                    AccountAvatar(
+                        account = account,
+                        size = 42.dp,
+                        badgeFontSize = 17.sp,
+                        testTagPrefix = "detail_avatar"
                     )
                 }
 
@@ -317,7 +379,7 @@ fun CodeDetailScreen(
 
                 Column {
                     Text(
-                        text = account.issuer,
+                        text = account.displayTitle,
                         fontFamily = ThmanyahSansFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 17.sp,
@@ -677,7 +739,7 @@ fun CodeDetailScreen(
                 title = {
                     ConfigureEdgeToEdgeDialogWindow()
                     Text(
-                        text = stringResource(R.string.detail_delete_confirm_title, account.issuer),
+                        text = stringResource(R.string.detail_delete_confirm_title, account.displayTitle),
                         fontFamily = ThmanyahSerifDisplayFamily,
                         fontWeight = FontWeight.Bold,
                         color = Label
@@ -730,6 +792,130 @@ fun CodeDetailScreen(
                 .align(Alignment.TopCenter)
                 .zIndex(20f)
         )
+    }
+
+    if (!isTrashed) {
+        val isShowingCustomPhoto = account.hasCustomPhoto
+        val isShowingBrandIcon = !isShowingCustomPhoto && matchedBrand != null && !account.brandIconSuppressed
+
+        val addPhotoLabel = stringResource(R.string.icon_menu_add_photo)
+        val replacePhotoLabel = stringResource(R.string.icon_menu_replace_photo)
+        val useBrandLabel = matchedBrand?.let { stringResource(R.string.icon_menu_use_brand, it.displayName) }
+        val removeLabel = stringResource(R.string.icon_menu_remove)
+
+        val iconMenuGroups: List<List<MenuItemSpec>> = remember(
+            isShowingCustomPhoto,
+            isShowingBrandIcon,
+            matchedBrand?.id,
+            addPhotoLabel,
+            replacePhotoLabel,
+            useBrandLabel,
+            removeLabel
+        ) {
+            when {
+                isShowingCustomPhoto -> {
+                    val primary = buildList {
+                        add(
+                            MenuItemSpec(
+                                title = replacePhotoLabel,
+                                imageVector = Icons.Outlined.PhotoLibrary,
+                                testTag = "icon_menu_replace_photo",
+                                onClick = launchPhotoPicker
+                            )
+                        )
+                        if (matchedBrand != null && useBrandLabel != null) {
+                            add(
+                                MenuItemSpec(
+                                    title = useBrandLabel,
+                                    imageVector = Icons.Outlined.AutoAwesome,
+                                    testTag = "icon_menu_use_brand",
+                                    onClick = onUseBrandIcon
+                                )
+                            )
+                        }
+                    }
+                    val destructive = listOf(
+                        MenuItemSpec(
+                            title = removeLabel,
+                            iconRes = R.drawable.ic_pf_trash,
+                            destructive = true,
+                            testTag = "icon_menu_delete",
+                            onClick = onRemoveIcon
+                        )
+                    )
+                    listOf(primary, destructive)
+                }
+                isShowingBrandIcon -> {
+                    val primary = listOf(
+                        MenuItemSpec(
+                            title = replacePhotoLabel,
+                            imageVector = Icons.Outlined.PhotoLibrary,
+                            testTag = "icon_menu_replace_photo",
+                            onClick = launchPhotoPicker
+                        )
+                    )
+                    val destructive = listOf(
+                        MenuItemSpec(
+                            title = removeLabel,
+                            iconRes = R.drawable.ic_pf_trash,
+                            destructive = true,
+                            testTag = "icon_menu_delete",
+                            onClick = onRemoveIcon
+                        )
+                    )
+                    listOf(primary, destructive)
+                }
+                matchedBrand != null && useBrandLabel != null -> {
+                    listOf(
+                        listOf(
+                            MenuItemSpec(
+                                title = addPhotoLabel,
+                                imageVector = Icons.Outlined.AddPhotoAlternate,
+                                testTag = "icon_menu_add_photo",
+                                onClick = launchPhotoPicker
+                            ),
+                            MenuItemSpec(
+                                title = useBrandLabel,
+                                imageVector = Icons.Outlined.AutoAwesome,
+                                testTag = "icon_menu_use_brand",
+                                onClick = onUseBrandIcon
+                            )
+                        )
+                    )
+                }
+                else -> {
+                    listOf(
+                        listOf(
+                            MenuItemSpec(
+                                title = addPhotoLabel,
+                                imageVector = Icons.Outlined.AddPhotoAlternate,
+                                testTag = "icon_menu_add_photo",
+                                onClick = launchPhotoPicker
+                            )
+                        )
+                    )
+                }
+            }
+        }
+
+        OnyxDropdownMenuOverlay(
+            visible = showIconMenu,
+            anchorBoundsInRoot = avatarBoundsInRoot,
+            groups = iconMenuGroups,
+            hazeState = hazeState,
+            onDismiss = { showIconMenu = false },
+            menuWidthDp = 220.dp,
+            scrimTestTag = "icon_menu_scrim",
+            menuTestTag = "icon_menu_overlay",
+            liftedAnchorContent = {
+                AccountAvatar(
+                    account = account,
+                    size = 42.dp,
+                    badgeFontSize = 17.sp
+                )
+            }
+        )
+    }
     }
 }
 
@@ -809,7 +995,7 @@ private fun SingleAccountSecretBottomSheet(
                     if (bmp != null) {
                         Image(
                             bitmap = bmp.asImageBitmap(),
-                            contentDescription = "${account.issuer} QR",
+                            contentDescription = "${account.displayTitle} QR",
                             contentScale = ContentScale.Fit,
                             filterQuality = FilterQuality.None,
                             modifier = Modifier
@@ -829,7 +1015,7 @@ private fun SingleAccountSecretBottomSheet(
 
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     Text(
-                        text = "${account.issuer} · ${account.accountName}",
+                        text = "${account.displayTitle} · ${account.accountName}",
                         fontFamily = ThmanyahSansFamily,
                         fontWeight = FontWeight.Medium,
                         fontSize = 13.sp,

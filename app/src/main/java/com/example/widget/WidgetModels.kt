@@ -37,7 +37,7 @@ object WidgetAccountSummaryMapper {
     )
 
     fun fromAccount(account: OnyxAccount): WidgetAccountSummary {
-        val displayIssuer = account.issuer.ifBlank { account.accountName.ifBlank { "Onyx" } }
+        val displayIssuer = account.displayTitle.ifBlank { account.accountName.ifBlank { "Onyx" } }
         val badge = account.badgeLetter
         val circle = badge.take(2)
         val paletteIndex = (abs(stableHash(account.id)) % ACCENT_PALETTE.size)

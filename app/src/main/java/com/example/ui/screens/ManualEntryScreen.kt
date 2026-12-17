@@ -1,6 +1,14 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,9 +28,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
@@ -32,8 +43,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -41,15 +52,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -59,7 +70,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.example.R
+import com.example.brandicons.BrandIconRegistry
+import com.example.brandicons.BrandIconSpec
+import com.example.crypto.OtpAuthParser
+import com.example.crypto.TotpGenerator
 import com.example.model.OnyxAccount
+import com.example.ui.components.AccountAvatar
 import com.example.ui.components.CapsuleCloseButton
 import com.example.ui.components.CardShape
 import com.example.ui.components.FloatingHeaderCapsule
@@ -67,13 +83,16 @@ import com.example.ui.components.OnyxAtmosphericBackground
 import com.example.ui.components.ProgressiveTopBlurOverlay
 import com.example.ui.components.onyxCardSurface
 import com.example.ui.components.progressiveTopBlurContent
+import com.example.ui.theme.CardBorderTop
 import com.example.ui.theme.Label
 import com.example.ui.theme.OnOnyxAccent
 import com.example.ui.theme.OnyxAccent
 import com.example.ui.theme.SecondaryLabel
 import com.example.ui.theme.Separator
+import com.example.ui.theme.SystemGreen
 import com.example.ui.theme.SystemRed
 import com.example.ui.theme.TertiaryLabel
+import com.example.ui.theme.TertiarySystemBackground
 import com.example.ui.theme.ThmanyahSansFamily
 import com.example.ui.theme.ThmanyahSerifTextFamily
 
@@ -81,11 +100,12 @@ import com.example.ui.theme.ThmanyahSerifTextFamily
 fun ManualEntryScreen(
     onCancel: () -> Unit,
     /** Returns null on success or an error message to show. */
-    onSave: (issuer: String, account: String, secret: String, algorithm: String, digits: Int, period: Int, type: String, counter: Long) -> String?,
+    onSave: (issuer: String, account: String, secret: String, algorithm: String, digits: Int, period: Int, type: String, counter: Long, displayName: String) -> String?,
     existing: OnyxAccount? = null,
     modifier: Modifier = Modifier
 ) {
     // Nothing is pre-filled for a new account. In edit mode the real account values are loaded.
+    var displayName by remember { mutableStateOf(existing?.displayName ?: "") }
     var issuer by remember { mutableStateOf(existing?.issuer ?: "") }
     var accountName by remember { mutableStateOf(existing?.accountName ?: "") }
     var secretKey by remember { mutableStateOf(existing?.secret ?: "") }
@@ -97,8 +117,62 @@ fun ManualEntryScreen(
     var period by remember { mutableIntStateOf(existing?.period ?: 30) }
     var counterText by remember { mutableStateOf((existing?.counter ?: 0L).toString()) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+
     val isEdit = existing != null
-    val canSave = issuer.isNotBlank() && accountName.isNotBlank() && secretKey.isNotBlank()
+    var didUserEditIssuer by remember { mutableStateOf(!existing?.issuer.isNullOrBlank()) }
+    var autoInferredIssuer by remember { mutableStateOf<String?>(null) }
+    var uriAutofillBrand by remember { mutableStateOf<String?>(null) }
+
+    val context = LocalContext.current
+    val canSave = (displayName.isNotBlank() || issuer.isNotBlank()) && accountName.isNotBlank() && secretKey.isNotBlank()
+
+    fun tryAutofillFromUri(candidate: String): Boolean {
+        val trimmed = candidate.trim()
+        if (!trimmed.startsWith("otpauth://", ignoreCase = true) &&
+            !trimmed.startsWith("steam://", ignoreCase = true)
+        ) {
+            return false
+        }
+        val parsed = runCatching { OtpAuthParser.parse(trimmed, context) }.getOrNull() ?: return false
+        issuer = parsed.issuer
+        accountName = parsed.accountName
+        secretKey = parsed.secret
+        otpType = parsed.type
+        algorithm = parsed.algorithm
+        digits = parsed.digits
+        period = parsed.period
+        counterText = parsed.counter.toString()
+        didUserEditIssuer = true
+        autoInferredIssuer = null
+        uriAutofillBrand = parsed.issuer
+        errorMessage = null
+        return true
+    }
+
+    val effectivePreviewIssuer = issuer.ifBlank { displayName }
+    val matchedBrand = remember(effectivePreviewIssuer, accountName) {
+        BrandIconRegistry.match(issuer = effectivePreviewIssuer, accountName = accountName)
+    }
+    val brandSuggestions = remember(issuer, didUserEditIssuer) {
+        val trimmed = issuer.trim()
+        if (trimmed.length < 2) {
+            emptyList()
+        } else {
+            val matches = BrandIconRegistry.suggestBrands(trimmed, limit = 5)
+            if (matches.size == 1 && matches.first().displayName.equals(trimmed, ignoreCase = true)) {
+                emptyList()
+            } else {
+                matches
+            }
+        }
+    }
+    val showRawKeyHint = !isEdit &&
+        uriAutofillBrand == null &&
+        secretKey.isNotBlank() &&
+        TotpGenerator.isValidSecret(secretKey) &&
+        displayName.isBlank() &&
+        issuer.isBlank() &&
+        accountName.isBlank()
 
     val bgColor = MaterialTheme.colorScheme.background
     val scrollState = rememberScrollState()
@@ -150,7 +224,83 @@ fun ManualEntryScreen(
                     .fillMaxWidth()
                     .onyxCardSurface(CardShape)
             ) {
-                // Issuer Row
+                // Row 1: Display Name (optional label shown outside & in Detail) + live brand avatar preview
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.manual_label_display_name),
+                        fontFamily = ThmanyahSansFamily,
+                        fontSize = 16.sp,
+                        color = Label,
+                        modifier = Modifier.width(80.dp)
+                    )
+                    BasicTextField(
+                        value = displayName,
+                        onValueChange = { newValue ->
+                            if (!tryAutofillFromUri(newValue)) {
+                                displayName = newValue
+                            }
+                        },
+                        singleLine = true,
+                        textStyle = TextStyle(
+                            fontFamily = ThmanyahSansFamily,
+                            fontSize = 16.sp,
+                            color = Label
+                        ),
+                        cursorBrush = SolidColor(OnyxAccent),
+                        modifier = Modifier
+                            .testTag("input_display_name")
+                            .weight(1f),
+                        decorationBox = { inner ->
+                            if (displayName.isEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.manual_placeholder_display_name),
+                                    fontFamily = ThmanyahSansFamily,
+                                    fontSize = 14.sp,
+                                    color = TertiaryLabel
+                                )
+                            }
+                            inner()
+                        }
+                    )
+                    val previewAccount = remember(displayName, effectivePreviewIssuer, accountName, secretKey, otpType, existing) {
+                        OnyxAccount(
+                            id = existing?.id ?: "manual_preview",
+                            issuer = effectivePreviewIssuer,
+                            accountName = accountName,
+                            secret = secretKey,
+                            type = otpType,
+                            customIconPath = existing?.customIconPath,
+                            customIconVersion = existing?.customIconVersion ?: 0,
+                            brandIconSuppressed = existing?.brandIconSuppressed ?: false,
+                            displayName = displayName
+                        )
+                    }
+                    AnimatedVisibility(
+                        visible = matchedBrand != null || displayName.isNotBlank() || issuer.isNotBlank() || accountName.isNotBlank(),
+                        enter = fadeIn(),
+                        exit = fadeOut()
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            AccountAvatar(
+                                account = previewAccount,
+                                size = 30.dp,
+                                badgeFontSize = 13.sp,
+                                testTagPrefix = "manual_preview_avatar"
+                            )
+                        }
+                    }
+                }
+
+                HorizontalDivider(thickness = 0.5.dp, color = Separator, modifier = Modifier.padding(horizontal = 16.dp))
+
+                // Row 2: Issuer (Service name used for offline brand icon matching)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -167,7 +317,19 @@ fun ManualEntryScreen(
                     )
                     BasicTextField(
                         value = issuer,
-                        onValueChange = { issuer = it },
+                        onValueChange = { newValue ->
+                            if (!tryAutofillFromUri(newValue)) {
+                                issuer = newValue
+                                uriAutofillBrand = null
+                                if (newValue.isBlank()) {
+                                    didUserEditIssuer = false
+                                    autoInferredIssuer = null
+                                } else if (newValue != autoInferredIssuer) {
+                                    didUserEditIssuer = true
+                                    autoInferredIssuer = null
+                                }
+                            }
+                        },
                         singleLine = true,
                         textStyle = TextStyle(
                             fontFamily = ThmanyahSansFamily,
@@ -177,13 +339,52 @@ fun ManualEntryScreen(
                         cursorBrush = SolidColor(OnyxAccent),
                         modifier = Modifier
                             .testTag("input_issuer")
-                            .weight(1f)
+                            .weight(1f),
+                        decorationBox = { inner ->
+                            if (issuer.isEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.manual_placeholder_issuer),
+                                    fontFamily = ThmanyahSansFamily,
+                                    fontSize = 14.sp,
+                                    color = TertiaryLabel
+                                )
+                            }
+                            inner()
+                        }
                     )
+                }
+
+                // Live clickable offline brand suggestions strip
+                AnimatedVisibility(
+                    visible = brandSuggestions.isNotEmpty(),
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        for (brand in brandSuggestions) {
+                            BrandSuggestionChip(
+                                brand = brand,
+                                onClick = {
+                                    issuer = brand.displayName
+                                    didUserEditIssuer = true
+                                    autoInferredIssuer = null
+                                    uriAutofillBrand = null
+                                }
+                            )
+                        }
+                    }
                 }
 
                 HorizontalDivider(thickness = 0.5.dp, color = Separator, modifier = Modifier.padding(horizontal = 16.dp))
 
-                // Account Row
+                // Account Row (auto-infers service from known email domains when Issuer wasn't manually set)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -200,7 +401,22 @@ fun ManualEntryScreen(
                     )
                     BasicTextField(
                         value = accountName,
-                        onValueChange = { accountName = it },
+                        onValueChange = { newValue ->
+                            if (!tryAutofillFromUri(newValue)) {
+                                accountName = newValue
+                                uriAutofillBrand = null
+                                if (!isEdit && (!didUserEditIssuer || issuer == autoInferredIssuer)) {
+                                    val inferred = BrandIconRegistry.inferIssuerFromAccount(newValue)
+                                    if (inferred != null) {
+                                        issuer = inferred.displayName
+                                        autoInferredIssuer = inferred.displayName
+                                    } else if (issuer == autoInferredIssuer) {
+                                        issuer = ""
+                                        autoInferredIssuer = null
+                                    }
+                                }
+                            }
+                        },
                         singleLine = true,
                         textStyle = TextStyle(
                             fontFamily = ThmanyahSansFamily,
@@ -228,12 +444,12 @@ fun ManualEntryScreen(
 
                 HorizontalDivider(thickness = 0.5.dp, color = Separator, modifier = Modifier.padding(horizontal = 16.dp))
 
-                // Secret Key Row
+                // Secret Key Row (supports raw Base32 key OR full otpauth:// / steam:// paste extraction)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp)
-                        .padding(horizontal = 16.dp),
+                        .padding(start = 16.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -245,7 +461,12 @@ fun ManualEntryScreen(
                     )
                     BasicTextField(
                         value = secretKey,
-                        onValueChange = { secretKey = it },
+                        onValueChange = { newValue ->
+                            if (!tryAutofillFromUri(newValue)) {
+                                secretKey = newValue
+                                uriAutofillBrand = null
+                            }
+                        },
                         singleLine = true,
                         visualTransformation = if (isSecretVisible) VisualTransformation.None else PasswordVisualTransformation(),
                         textStyle = TextStyle(
@@ -271,15 +492,91 @@ fun ManualEntryScreen(
                             inner()
                         }
                     )
-                    IconButton(
-                        onClick = { isSecretVisible = !isSecretVisible },
-                        modifier = Modifier.size(32.dp)
-                    ) {
+                    IconButton(onClick = { isSecretVisible = !isSecretVisible }) {
                         Icon(
                             imageVector = if (isSecretVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
                             contentDescription = stringResource(R.string.cd_toggle_secret_visibility),
                             tint = SecondaryLabel,
                             modifier = Modifier.size(19.dp)
+                        )
+                    }
+                }
+            }
+
+            // Contextual offline recognition feedback (URI extraction / email inference / honest raw-key note)
+            AnimatedVisibility(
+                visible = uriAutofillBrand != null || autoInferredIssuer != null || showRawKeyHint,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                when {
+                    uriAutofillBrand != null -> {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 10.dp, start = 4.dp, end = 4.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(SystemGreen.copy(alpha = 0.12f))
+                                .border(0.75.dp, SystemGreen.copy(alpha = 0.32f), RoundedCornerShape(14.dp))
+                                .padding(horizontal = 12.dp, vertical = 9.dp)
+                                .testTag("manual_uri_autofilled_banner"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.CheckCircle,
+                                contentDescription = null,
+                                tint = SystemGreen,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.manual_uri_autofilled_banner, uriAutofillBrand.orEmpty()),
+                                fontFamily = ThmanyahSansFamily,
+                                fontSize = 12.5.sp,
+                                color = Label,
+                                lineHeight = 17.sp
+                            )
+                        }
+                    }
+                    autoInferredIssuer != null -> {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 10.dp, start = 4.dp, end = 4.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(OnyxAccent.copy(alpha = 0.12f))
+                                .border(0.75.dp, CardBorderTop, RoundedCornerShape(14.dp))
+                                .padding(horizontal = 12.dp, vertical = 9.dp)
+                                .testTag("manual_email_inferred_banner"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.AutoAwesome,
+                                contentDescription = null,
+                                tint = OnyxAccent,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.manual_email_inferred_banner, autoInferredIssuer.orEmpty()),
+                                fontFamily = ThmanyahSansFamily,
+                                fontSize = 12.5.sp,
+                                color = SecondaryLabel,
+                                lineHeight = 17.sp
+                            )
+                        }
+                    }
+                    else -> {
+                        Text(
+                            text = stringResource(R.string.manual_raw_key_hint),
+                            fontFamily = ThmanyahSerifTextFamily,
+                            fontSize = 12.sp,
+                            color = SecondaryLabel,
+                            lineHeight = 17.sp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 10.dp, start = 8.dp, end = 8.dp)
+                                .testTag("manual_raw_key_hint")
                         )
                     }
                 }
@@ -516,7 +813,8 @@ fun ManualEntryScreen(
                         if (otpType == OnyxAccount.TYPE_STEAM) OnyxAccount.STEAM_DIGITS else digits,
                         if (otpType == OnyxAccount.TYPE_TOTP) period else 30,
                         otpType,
-                        if (otpType == OnyxAccount.TYPE_HOTP) parsedCounter else 0L
+                        if (otpType == OnyxAccount.TYPE_HOTP) parsedCounter else 0L,
+                        displayName
                     )
                 },
                 enabled = canSave,
@@ -572,3 +870,47 @@ fun ManualEntryScreen(
         )
     }
 }
+
+@Composable
+private fun BrandSuggestionChip(
+    brand: BrandIconSpec,
+    onClick: () -> Unit
+) {
+    val previewChipAccount = remember(brand.id) {
+        OnyxAccount(
+            id = "chip_${brand.id}",
+            issuer = brand.displayName,
+            accountName = "",
+            secret = ""
+        )
+    }
+    Row(
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .height(34.dp)
+            .clip(RoundedCornerShape(percent = 50))
+            .background(TertiarySystemBackground, RoundedCornerShape(percent = 50))
+            .border(0.75.dp, CardBorderTop.copy(alpha = 0.7f), RoundedCornerShape(percent = 50))
+            .clickable(onClick = onClick)
+            .testTag("manual_brand_suggestion_${brand.id}")
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        AccountAvatar(
+            account = previewChipAccount,
+            size = 20.dp,
+            badgeFontSize = 10.sp
+        )
+        Text(
+            text = brand.displayName,
+            fontFamily = ThmanyahSansFamily,
+            fontWeight = FontWeight.Medium,
+            fontSize = 13.sp,
+            color = Label,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+

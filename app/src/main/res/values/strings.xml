@@ -101,6 +101,14 @@
     <string name="detail_widget_toggle_title">Show account in widget</string>
     <string name="detail_widget_toggle_subtitle">Quick access on home screen (up to 3 accounts)</string>
     <string name="widget_limit_reached_toast">Widgets hold up to 3 accounts; remove one to add this</string>
+    <string name="cd_customize_account_icon">Customize account icon</string>
+    <string name="icon_menu_add_photo">Add Photo</string>
+    <string name="icon_menu_replace_photo">Replace Photo</string>
+    <string name="icon_menu_use_brand">Use %1$s Icon</string>
+    <string name="icon_menu_remove">Remove</string>
+    <string name="account_icon_updated_toast">Icon updated</string>
+    <string name="account_icon_error_toast">Couldn\'t load the selected image</string>
+    <string name="account_icon_removed_toast">Reverted to initial letter</string>
 
     <!-- Home Screen Widgets -->
     <string name="widget_large_label">Onyx Authenticator (Large)</string>
@@ -135,12 +143,18 @@
     <string name="manual_subtitle_new">Enter your account details manually</string>
     <string name="manual_subtitle_edit">Update your account details, then save</string>
     <string name="manual_section_account">Account Details</string>
+    <string name="manual_label_display_name">Name</string>
+    <string name="manual_placeholder_display_name">Shown in list (e.g. Work, Personal)</string>
     <string name="manual_label_issuer">Issuer</string>
+    <string name="manual_placeholder_issuer">Service name (e.g. GitHub)</string>
     <string name="manual_label_account">Account</string>
     <string name="manual_placeholder_account">name@email.com</string>
     <string name="manual_label_secret">Key</string>
-    <string name="manual_placeholder_secret">Base32 key</string>
+    <string name="manual_placeholder_secret">Base32 key or otpauth://</string>
     <string name="cd_toggle_secret_visibility">Toggle visibility</string>
+    <string name="manual_uri_autofilled_banner">Detected %1$s · Account, key, and settings filled automatically</string>
+    <string name="manual_email_inferred_banner">Detected %1$s from email domain</string>
+    <string name="manual_raw_key_hint">Raw Base32 keys contain only random bytes without service or account names. Enter the service or email above—or paste an otpauth:// link—for instant offline detection.</string>
     <string name="manual_section_advanced">Advanced Settings</string>
     <string name="manual_label_type">Type</string>
     <string name="manual_label_algorithm">Algorithm</string>

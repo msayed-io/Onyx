@@ -117,6 +117,7 @@ sealed class ActiveMainMenu {
 internal data class MenuItemSpec(
     val title: String,
     val iconRes: Int? = null,
+    val imageVector: androidx.compose.ui.graphics.vector.ImageVector? = null,
     val checked: Boolean? = null,
     val count: Int? = null,
     val destructive: Boolean = false,
@@ -362,25 +363,17 @@ fun PinFoldersMenuOverlay(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f, fill = false)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .onyxCardSurface(shape = CircleShape, elevated = true),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = liftedAccount.badgeLetter,
-                            fontFamily = ThmanyahSerifDisplayFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
-                            color = Label
-                        )
-                    }
+                    AccountAvatar(
+                        account = liftedAccount,
+                        size = 40.dp,
+                        badgeFontSize = 16.sp,
+                        testTagPrefix = "lifted_avatar_${liftedAccount.id}"
+                    )
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = liftedAccount.issuer,
+                                text = liftedAccount.displayTitle,
                                 fontFamily = ThmanyahSansFamily,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 16.sp,

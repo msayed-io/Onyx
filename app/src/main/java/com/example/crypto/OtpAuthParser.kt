@@ -3,6 +3,7 @@ package com.example.crypto
 import android.content.Context
 import android.net.Uri
 import com.example.R
+import com.example.brandicons.BrandIconRegistry
 import com.example.model.OnyxAccount
 import java.util.Locale
 
@@ -172,7 +173,13 @@ object OtpAuthParser {
             0L
         }
 
-        val finalIssuer = issuer.ifEmpty { if (resolvedType == OnyxAccount.TYPE_STEAM) "Steam" else labelAccount }
+        val finalIssuer = issuer.ifEmpty {
+            if (resolvedType == OnyxAccount.TYPE_STEAM) {
+                "Steam"
+            } else {
+                BrandIconRegistry.inferIssuerFromAccount(labelAccount)?.displayName ?: labelAccount
+            }
+        }
         if (finalIssuer.isEmpty() && labelAccount.isEmpty()) {
             throw ParseException(
                 context?.getString(R.string.otp_error_missing_label)

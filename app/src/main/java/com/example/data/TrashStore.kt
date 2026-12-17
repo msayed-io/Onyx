@@ -53,7 +53,11 @@ class TrashStore internal constructor(
                     period = accObj.optInt("period", 30),
                     addedDate = accObj.optString("addedDate", ""),
                     type = OnyxAccount.normalizeType(accObj.optString("type", OnyxAccount.TYPE_TOTP)),
-                    counter = accObj.optLong("counter", 0L).coerceAtLeast(0L)
+                    counter = accObj.optLong("counter", 0L).coerceAtLeast(0L),
+                    customIconPath = accObj.optString("customIconPath", "").takeIf { it.isNotBlank() },
+                    customIconVersion = accObj.optInt("customIconVersion", 0).coerceAtLeast(0),
+                    brandIconSuppressed = accObj.optBoolean("brandIconSuppressed", false),
+                    displayName = accObj.optString("displayName", "")
                 )
                 val deletedAt = o.optLong("deletedAtMs", nowMs)
                 val expiresAt = o.optLong("expiresAtMs", deletedAt + TrashedAccount.RETENTION_MS)
@@ -89,6 +93,18 @@ class TrashStore internal constructor(
                             put("addedDate", a.addedDate)
                             put("type", OnyxAccount.normalizeType(a.type))
                             put("counter", a.counter.coerceAtLeast(0L))
+                            if (!a.customIconPath.isNullOrBlank()) {
+                                put("customIconPath", a.customIconPath)
+                            }
+                            if (a.customIconVersion != 0) {
+                                put("customIconVersion", a.customIconVersion)
+                            }
+                            if (a.brandIconSuppressed) {
+                                put("brandIconSuppressed", true)
+                            }
+                            if (a.displayName.isNotBlank()) {
+                                put("displayName", a.displayName.trim())
+                            }
                         }
                     )
                 }

@@ -133,7 +133,7 @@ class ProgressiveTopBlurTest {
                     )
                     2 -> ManualEntryScreen(
                         onCancel = { manualCancel = true },
-                        onSave = { _, _, _, _, _, _, _, _ -> null }
+                        onSave = { _, _, _, _, _, _, _, _, _ -> null }
                     )
                     3 -> LicensesScreen(onBack = { licensesBack = true })
                     4 -> TotpExplanationScreen(

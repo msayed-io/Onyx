@@ -181,27 +181,19 @@ fun AccountCodeCard(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.weight(1f, fill = false)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .onyxCardSurface(shape = CircleShape, elevated = true),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = account.badgeLetter,
-                    fontFamily = ThmanyahSerifDisplayFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
-                    color = Label
-                )
-            }
+            AccountAvatar(
+                account = account,
+                size = 40.dp,
+                badgeFontSize = 16.sp,
+                testTagPrefix = "card_avatar_${account.id}"
+            )
 
             Spacer(modifier = Modifier.width(12.dp))
 
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = account.issuer,
+                        text = account.displayTitle,
                         fontFamily = ThmanyahSansFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 16.sp,

@@ -16,10 +16,15 @@ import org.json.JSONObject
  * Migration: data written by earlier versions into the plain "onyx_accounts" prefs is moved into the
  * encrypted store once, then wiped from the plain file.
  */
-class AccountsStore(context: Context) {
+class AccountsStore internal constructor(
+    context: Context,
+    private val prefsOverride: SharedPreferences?
+) {
+    constructor(context: Context) : this(context, null)
+
     private val appContext = context.applicationContext
 
-    private val prefs: SharedPreferences by lazy { openEncrypted() }
+    private val prefs: SharedPreferences by lazy { prefsOverride ?: openEncrypted() }
 
     private fun openEncrypted(): SharedPreferences {
         val masterKey = MasterKey.Builder(appContext)
@@ -62,7 +67,11 @@ class AccountsStore(context: Context) {
                     period = o.optInt("period", 30),
                     addedDate = o.optString("addedDate", ""),
                     type = OnyxAccount.normalizeType(o.optString("type", OnyxAccount.TYPE_TOTP)),
-                    counter = o.optLong("counter", 0L).coerceAtLeast(0L)
+                    counter = o.optLong("counter", 0L).coerceAtLeast(0L),
+                    customIconPath = o.optString("customIconPath", "").takeIf { it.isNotBlank() },
+                    customIconVersion = o.optInt("customIconVersion", 0).coerceAtLeast(0),
+                    brandIconSuppressed = o.optBoolean("brandIconSuppressed", false),
+                    displayName = o.optString("displayName", "")
                 )
             }
         }.getOrDefault(emptyList())
@@ -76,6 +85,18 @@ class AccountsStore(context: Context) {
                 put("algorithm", a.algorithm); put("digits", a.digits); put("period", a.period); put("addedDate", a.addedDate)
                 put("type", OnyxAccount.normalizeType(a.type))
                 put("counter", a.counter.coerceAtLeast(0L))
+                if (!a.customIconPath.isNullOrBlank()) {
+                    put("customIconPath", a.customIconPath)
+                }
+                if (a.customIconVersion != 0) {
+                    put("customIconVersion", a.customIconVersion)
+                }
+                if (a.brandIconSuppressed) {
+                    put("brandIconSuppressed", true)
+                }
+                if (a.displayName.isNotBlank()) {
+                    put("displayName", a.displayName.trim())
+                }
             })
         }
         prefs.edit().putString(KEY, arr.toString()).commit()

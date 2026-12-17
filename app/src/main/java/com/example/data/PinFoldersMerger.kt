@@ -73,6 +73,7 @@ object PinFoldersMerger {
         val filtered = merged.filter { account ->
             val matchesFolder = activeFolderId == null || state.accountFolderMap[account.id] == activeFolderId
             val matchesQuery = trimmedQuery.isEmpty() ||
+                account.displayName.contains(trimmedQuery, ignoreCase = true) ||
                 account.issuer.contains(trimmedQuery, ignoreCase = true) ||
                 account.accountName.contains(trimmedQuery, ignoreCase = true)
             matchesFolder && matchesQuery

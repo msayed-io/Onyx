@@ -233,7 +233,7 @@ fun QrExportBottomSheet(
                 )
                 val previewNames = remember(batch) {
                     val shown = batch.accounts.take(3).map { acc ->
-                        acc.issuer.ifBlank { acc.accountName }
+                        acc.displayTitle.ifBlank { acc.accountName }
                     }
                     val extra = batch.accounts.size - shown.size
                     if (extra > 0) "${shown.joinToString(" · ")} (+$extra)" else shown.joinToString(" · ")

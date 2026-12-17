@@ -601,7 +601,7 @@ fun MainScreen(
             title = {
                 ConfigureEdgeToEdgeDialogWindow()
                 Text(
-                    text = stringResource(R.string.detail_delete_confirm_title, accountToDelete.issuer),
+                    text = stringResource(R.string.detail_delete_confirm_title, accountToDelete.displayTitle),
                     fontFamily = ThmanyahSerifDisplayFamily,
                     fontWeight = FontWeight.Bold,
                     color = Label

@@ -471,7 +471,7 @@ private fun OnyxScreenHost(viewModel: OnyxViewModel) {
                         authenticateMandatory(
                             context = context,
                             titleRes = R.string.detail_biometric_delete_title,
-                            subtitle = context.getString(R.string.detail_biometric_delete_subtitle, account.issuer),
+                            subtitle = context.getString(R.string.detail_biometric_delete_subtitle, account.displayTitle),
                             onVerified = { viewModel.deleteAccount(account.id) }
                         )
                     },
@@ -506,7 +506,7 @@ private fun OnyxScreenHost(viewModel: OnyxViewModel) {
                             authenticateMandatory(
                                 context = context,
                                 titleRes = R.string.detail_biometric_delete_title,
-                                subtitle = context.getString(R.string.detail_biometric_delete_subtitle, account.issuer),
+                                subtitle = context.getString(R.string.detail_biometric_delete_subtitle, account.displayTitle),
                                 onVerified = { viewModel.deleteAccount(account.id) }
                             )
                         },
@@ -521,7 +521,11 @@ private fun OnyxScreenHost(viewModel: OnyxViewModel) {
                         onCopySecret = { secret -> viewModel.copySecret(context, secret) },
                         onIncrementHotp = { viewModel.incrementHotpCounter(account.id) },
                         isInWidget = account.id in widgetSelectedAccountIds,
-                        onToggleWidget = { enabled -> viewModel.setAccountInWidget(account.id, enabled) }
+                        onToggleWidget = { enabled -> viewModel.setAccountInWidget(account.id, enabled) },
+                        onPickCustomIcon = { uri -> viewModel.setAccountCustomIcon(account.id, uri) },
+                        onUseBrandIcon = { viewModel.useBrandIconForAccount(account.id) },
+                        onRemoveIcon = { viewModel.removeAccountIcon(account.id) },
+                        onSystemPickerLaunched = { viewModel.onSystemPickerLaunched() }
                     )
                 } else if (!isAccountsLoading) {
                     viewModel.navigateTo(OnyxScreen.Main)
@@ -596,8 +600,8 @@ private fun OnyxScreenHost(viewModel: OnyxViewModel) {
             is OnyxScreen.ManualEntry -> {
                 ManualEntryScreen(
                     onCancel = { viewModel.navigateTo(OnyxScreen.Main) },
-                    onSave = { issuer, account, secret, alg, dig, per, type, counter ->
-                        viewModel.addAccount(issuer, account, secret, alg, dig, per, type, counter)
+                    onSave = { issuer, account, secret, alg, dig, per, type, counter, displayName ->
+                        viewModel.addAccount(issuer, account, secret, alg, dig, per, type, counter, displayName)
                     }
                 )
             }
@@ -608,8 +612,8 @@ private fun OnyxScreenHost(viewModel: OnyxViewModel) {
                     ManualEntryScreen(
                         existing = account,
                         onCancel = { viewModel.navigateTo(OnyxScreen.CodeDetail(account.id)) },
-                        onSave = { issuer, acc, secret, alg, dig, per, type, counter ->
-                            viewModel.updateAccount(account.id, issuer, acc, secret, alg, dig, per, type, counter)
+                        onSave = { issuer, acc, secret, alg, dig, per, type, counter, displayName ->
+                            viewModel.updateAccount(account.id, issuer, acc, secret, alg, dig, per, type, counter, displayName)
                         }
                     )
                 } else {

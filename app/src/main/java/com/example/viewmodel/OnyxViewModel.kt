@@ -12,6 +12,7 @@ import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.R
+import com.example.brandicons.BrandIconRegistry
 import com.example.crypto.CompetitorBackupImporter
 import com.example.crypto.MigrationPayloadDecoder
 import com.example.crypto.MigrationPayloadEncoder
@@ -19,6 +20,8 @@ import com.example.crypto.TotpGenerator
 import com.example.model.OnyxAccount
 import com.example.model.TrashedAccount
 import com.example.security.SecurityPreferences
+import com.example.data.AccountIconBitmapCache
+import com.example.data.AccountIconStore
 import com.example.data.AccountsStore
 import com.example.data.FolderValidationResult
 import com.example.data.OnyxFolder
@@ -35,6 +38,7 @@ import com.example.widget.WidgetAccountsResolver
 import com.example.widget.WidgetSelectionStore
 import com.example.widget.WidgetUpdateDispatcher
 import android.net.Uri
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -78,6 +82,7 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
     private val trashStore = TrashStore(application)
     private val pinFoldersStore = PinFoldersStore(application)
     private val profileStore = ProfileStore(application)
+    private val accountIconStore = AccountIconStore(application)
     private val backupHealthTracker = BackupHealthTracker(application)
     val vaultFolders = VaultFolderManager(application)
     private val widgetSelectionStore = WidgetSelectionStore(application)
@@ -165,14 +170,34 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
                     storeMutex.withLock { accountsStore.load() }
                 }.onFailure {
                     Log.e("OnyxViewModel", "Failed to load accounts from encrypted store", it)
-                }.getOrDefault(emptyList())
+                }.getOrDefault(emptyList()).map { account ->
+                    val path = account.customIconPath
+                    if (!path.isNullOrBlank() && !File(path).exists()) {
+                        account.copy(customIconPath = null)
+                    } else {
+                        if (!path.isNullOrBlank()) {
+                            AccountIconBitmapCache.loadOrGet(path, account.customIconVersion)
+                        }
+                        account
+                    }
+                }
             }
             val loadedTrash = withContext(Dispatchers.IO) {
                 runCatching {
                     storeMutex.withLock { trashStore.loadActive() }
                 }.onFailure {
                     Log.e("OnyxViewModel", "Failed to load trashed accounts from encrypted store", it)
-                }.getOrDefault(emptyList())
+                }.getOrDefault(emptyList()).map { trashed ->
+                    val path = trashed.account.customIconPath
+                    if (!path.isNullOrBlank() && !File(path).exists()) {
+                        trashed.copy(account = trashed.account.copy(customIconPath = null))
+                    } else {
+                        if (!path.isNullOrBlank()) {
+                            AccountIconBitmapCache.loadOrGet(path, trashed.account.customIconVersion)
+                        }
+                        trashed
+                    }
+                }
             }
             val loadedPinFolders = withContext(Dispatchers.IO) {
                 runCatching {
@@ -462,6 +487,11 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 _pinFoldersState.value = meta
                 persistPinFoldersAsync(meta)
+                viewModelScope.launch(Dispatchers.IO) {
+                    expiredTrash.forEach { expired ->
+                        accountIconStore.deleteIcon(expired.account.id, expired.account.customIconPath)
+                    }
+                }
             }
         }
         if (backupHealthTracker.shouldRunScheduledBackup(_accounts.value)) {
@@ -502,6 +532,78 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
         profileStore.removeAvatar()
         _profileAvatarPath.value = null
         _profileAvatarVersion.value = _profileAvatarVersion.value + 1
+    }
+
+    // ---- Per-Account Avatar & Brand Icon Customization -------------------------------------
+
+    fun setAccountCustomIcon(accountId: String, uri: Uri) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val existing = _accounts.value.firstOrNull { it.id == accountId } ?: return@launch
+            val nextVersion = existing.customIconVersion + 1
+            val saved = withContext(Dispatchers.IO) {
+                accountIconStore.saveIconFromUri(accountId, uri)?.also { file ->
+                    AccountIconBitmapCache.loadOrGet(file.absolutePath, nextVersion)
+                }
+            }
+            if (saved != null) {
+                val latest = _accounts.value.firstOrNull { it.id == accountId } ?: return@launch
+                val updated = latest.copy(
+                    customIconPath = saved.absolutePath,
+                    customIconVersion = nextVersion,
+                    brandIconSuppressed = false
+                )
+                hasLocalAccountMutation = true
+                val updatedList = _accounts.value.map { if (it.id == accountId) updated else it }
+                _accounts.value = updatedList
+                persistAccountsAsync(updatedList)
+                showUserMessage(app.getString(R.string.account_icon_updated_toast))
+            } else {
+                showUserMessage(app.getString(R.string.account_icon_error_toast))
+            }
+        }
+    }
+
+    fun useBrandIconForAccount(accountId: String) {
+        val app = getApplication<Application>()
+        val existing = _accounts.value.firstOrNull { it.id == accountId } ?: return
+        val oldPath = existing.customIconPath
+        val updated = existing.copy(
+            customIconPath = null,
+            customIconVersion = existing.customIconVersion + 1,
+            brandIconSuppressed = false
+        )
+        hasLocalAccountMutation = true
+        val updatedList = _accounts.value.map { if (it.id == accountId) updated else it }
+        _accounts.value = updatedList
+        persistAccountsAsync(updatedList)
+        if (!oldPath.isNullOrBlank()) {
+            viewModelScope.launch(Dispatchers.IO) {
+                accountIconStore.deleteIcon(accountId, oldPath)
+            }
+        }
+        showUserMessage(app.getString(R.string.account_icon_updated_toast))
+    }
+
+    fun removeAccountIcon(accountId: String) {
+        val app = getApplication<Application>()
+        val existing = _accounts.value.firstOrNull { it.id == accountId } ?: return
+        val oldPath = existing.customIconPath
+        val updated = existing.copy(
+            customIconPath = null,
+            customIconVersion = existing.customIconVersion + 1,
+            brandIconSuppressed = true
+        )
+        hasLocalAccountMutation = true
+        val updatedList = _accounts.value.map { if (it.id == accountId) updated else it }
+        _accounts.value = updatedList
+        persistAccountsAsync(updatedList)
+        if (!oldPath.isNullOrBlank()) {
+            viewModelScope.launch(Dispatchers.IO) {
+                accountIconStore.deleteIcon(accountId, oldPath)
+            }
+        }
+        showUserMessage(app.getString(R.string.account_icon_removed_toast))
     }
 
     private var clipboardClearJob: Job? = null
@@ -591,16 +693,19 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
         digits: Int = 6,
         period: Int = 30,
         type: String = OnyxAccount.TYPE_TOTP,
-        counter: Long = 0L
+        counter: Long = 0L,
+        displayName: String = ""
     ): String? {
         val normalizedType = OnyxAccount.normalizeType(type)
         val effectiveDigits = if (normalizedType == OnyxAccount.TYPE_STEAM) OnyxAccount.STEAM_DIGITS else digits
         val effectiveAlgorithm = if (normalizedType == OnyxAccount.TYPE_STEAM) "SHA-1" else algorithm
         val effectivePeriod = if (normalizedType == OnyxAccount.TYPE_TOTP) period else 30
         val effectiveCounter = if (normalizedType == OnyxAccount.TYPE_HOTP) counter else 0L
+        val trimmedDisplayName = displayName.trim()
+        val effectiveIssuer = issuer.trim().ifEmpty { trimmedDisplayName }
 
         validateAccountInput(
-            issuer = issuer,
+            issuer = effectiveIssuer,
             accountName = accountName,
             secret = secret,
             algorithm = effectiveAlgorithm,
@@ -612,7 +717,7 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
 
         val newAccount = OnyxAccount(
             id = "acc_${System.currentTimeMillis()}",
-            issuer = issuer.trim(),
+            issuer = effectiveIssuer,
             accountName = accountName.trim(),
             secret = secret.trim().uppercase().replace(" ", ""),
             algorithm = effectiveAlgorithm,
@@ -620,7 +725,8 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
             period = effectivePeriod,
             addedDate = todayLabel(),
             type = normalizedType,
-            counter = effectiveCounter
+            counter = effectiveCounter,
+            displayName = trimmedDisplayName
         )
         hasLocalAccountMutation = true
         val updatedList = listOf(newAccount) + _accounts.value
@@ -630,7 +736,7 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
         return null
     }
 
-    /** Updates issuer/account name and OTP parameters of an existing account. */
+    /** Updates issuer/account name, display name, and OTP parameters of an existing account. */
     fun updateAccount(
         accountId: String,
         issuer: String,
@@ -640,16 +746,19 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
         digits: Int,
         period: Int,
         type: String = OnyxAccount.TYPE_TOTP,
-        counter: Long = 0L
+        counter: Long = 0L,
+        displayName: String = ""
     ): String? {
         val normalizedType = OnyxAccount.normalizeType(type)
         val effectiveDigits = if (normalizedType == OnyxAccount.TYPE_STEAM) OnyxAccount.STEAM_DIGITS else digits
         val effectiveAlgorithm = if (normalizedType == OnyxAccount.TYPE_STEAM) "SHA-1" else algorithm
         val effectivePeriod = if (normalizedType == OnyxAccount.TYPE_TOTP) period else 30
         val effectiveCounter = if (normalizedType == OnyxAccount.TYPE_HOTP) counter else 0L
+        val trimmedDisplayName = displayName.trim()
+        val effectiveIssuer = issuer.trim().ifEmpty { trimmedDisplayName }
 
         validateAccountInput(
-            issuer = issuer,
+            issuer = effectiveIssuer,
             accountName = accountName,
             secret = secret,
             algorithm = effectiveAlgorithm,
@@ -661,15 +770,20 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
 
         val existing = _accounts.value.firstOrNull { it.id == accountId }
             ?: return getApplication<Application>().getString(R.string.error_account_not_found)
+        val trimmedAccount = accountName.trim()
+        val oldBrandId = BrandIconRegistry.match(existing.issuer, existing.accountName)?.id
+        val newBrandId = BrandIconRegistry.match(effectiveIssuer, trimmedAccount)?.id
         val updated = existing.copy(
-            issuer = issuer.trim(),
-            accountName = accountName.trim(),
+            issuer = effectiveIssuer,
+            accountName = trimmedAccount,
             secret = secret.trim().uppercase().replace(" ", ""),
             algorithm = effectiveAlgorithm,
             digits = effectiveDigits,
             period = effectivePeriod,
             type = normalizedType,
-            counter = effectiveCounter
+            counter = effectiveCounter,
+            brandIconSuppressed = if (oldBrandId != newBrandId) false else existing.brandIconSuppressed,
+            displayName = trimmedDisplayName
         )
         hasLocalAccountMutation = true
         val updatedList = _accounts.value.map { if (it.id == accountId) updated else it }
@@ -760,6 +874,7 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun deleteFromTrashPermanently(accountId: String) {
+        val target = _trashedAccounts.value.firstOrNull { it.account.id == accountId }
         hasLocalAccountMutation = true
         hasLocalPinFoldersMutation = true
         val updatedTrash = _trashedAccounts.value.filterNot { it.account.id == accountId }
@@ -768,6 +883,9 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
         _pinFoldersState.value = updatedMeta
         persistTrashAsync(updatedTrash)
         persistPinFoldersAsync(updatedMeta)
+        viewModelScope.launch(Dispatchers.IO) {
+            accountIconStore.deleteIcon(accountId, target?.account?.customIconPath)
+        }
 
         showUserMessage(getApplication<Application>().getString(R.string.trash_deleted_forever_toast))
         if (_currentScreen.value is OnyxScreen.TrashDetail) {
@@ -798,6 +916,7 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
                     accountsStore.wipeAll()
                     trashStore.wipeAll()
                     pinFoldersStore.wipeAll()
+                    accountIconStore.wipeAll()
                 }
             }.onFailure {
                 Log.e("OnyxViewModel", "Failed to wipe accounts store", it)
@@ -1223,6 +1342,7 @@ class OnyxViewModel(application: Application) : AndroidViewModel(application) {
                     accountsStore.wipeAll()
                     trashStore.wipeAll()
                     pinFoldersStore.wipeAll()
+                    accountIconStore.wipeAll()
                 }
             }.onFailure {
                 Log.e("OnyxViewModel", "Failed to wipe accounts store after export", it)

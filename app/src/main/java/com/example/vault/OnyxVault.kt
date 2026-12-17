@@ -59,6 +59,12 @@ object OnyxVault {
                         put("digits", a.digits); put("period", a.period); put("addedDate", a.addedDate)
                         put("type", OnyxAccount.normalizeType(a.type))
                         put("counter", a.counter.coerceAtLeast(0L))
+                        if (a.brandIconSuppressed) {
+                            put("brandIconSuppressed", true)
+                        }
+                        if (a.displayName.isNotBlank()) {
+                            put("displayName", a.displayName.trim())
+                        }
                     })
                 }
             })
@@ -130,7 +136,9 @@ object OnyxVault {
                 period = o.optInt("period", 30),
                 addedDate = o.optString("addedDate", ""),
                 type = OnyxAccount.normalizeType(o.optString("type", OnyxAccount.TYPE_TOTP)),
-                counter = o.optLong("counter", 0L).coerceAtLeast(0L)
+                counter = o.optLong("counter", 0L).coerceAtLeast(0L),
+                brandIconSuppressed = o.optBoolean("brandIconSuppressed", false),
+                displayName = o.optString("displayName", "")
             )
         }
     }

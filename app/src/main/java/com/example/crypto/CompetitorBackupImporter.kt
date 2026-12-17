@@ -1,6 +1,7 @@
 package com.example.crypto
 
 import android.content.Context
+import com.example.brandicons.BrandIconRegistry
 import com.example.model.OnyxAccount
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -142,7 +143,13 @@ object CompetitorBackupImporter {
 
             val rawIssuer = entry.optString("issuer").trim()
             val rawName = entry.optString("name").trim()
-            val issuer = rawIssuer.ifBlank { if (mappedType == OnyxAccount.TYPE_STEAM) "Steam" else rawName }.ifBlank { "Account" }
+            val issuer = rawIssuer.ifBlank {
+                if (mappedType == OnyxAccount.TYPE_STEAM) {
+                    "Steam"
+                } else {
+                    BrandIconRegistry.inferIssuerFromAccount(rawName)?.displayName ?: rawName
+                }
+            }.ifBlank { "Account" }
             val accountName = rawName.ifBlank { issuer }
 
             accounts += OnyxAccount(
@@ -247,8 +254,12 @@ object CompetitorBackupImporter {
             val otpLabel = otp?.optString("label").orEmpty().trim()
             val labelAfterColon = if (otpLabel.contains(":")) otpLabel.substringAfter(":").trim() else otpLabel
 
-            val issuer = otpIssuer.ifBlank { svcName }.ifBlank { labelAfterColon }.ifBlank { "Account" }
-            val accountName = otpAccount.ifBlank { labelAfterColon }.ifBlank { issuer }
+            val fallbackAccount = otpAccount.ifBlank { labelAfterColon }
+            val issuer = otpIssuer
+                .ifBlank { svcName }
+                .ifBlank { BrandIconRegistry.inferIssuerFromAccount(fallbackAccount)?.displayName ?: labelAfterColon }
+                .ifBlank { "Account" }
+            val accountName = fallbackAccount.ifBlank { issuer }
 
             accounts += OnyxAccount(
                 id = "imp_2fas_${now}_$i",
@@ -356,13 +367,15 @@ object CompetitorBackupImporter {
                     } else {
                         0L
                     }
-                    val issuer = item.optString("issuer").trim()
-                        .ifBlank { item.optString("name").trim() }
-                        .ifBlank { "Account" }
-                    val accountName = item.optString("accountName").trim()
+                    val rawEntryName = item.optString("name").trim()
+                    val rawAccountCandidate = item.optString("accountName").trim()
                         .ifBlank { item.optString("account").trim() }
-                        .ifBlank { item.optString("name").trim() }
-                        .ifBlank { issuer }
+                        .ifBlank { rawEntryName }
+                    val issuer = item.optString("issuer").trim()
+                        .ifBlank { rawEntryName }
+                        .ifBlank { BrandIconRegistry.inferIssuerFromAccount(rawAccountCandidate)?.displayName.orEmpty() }
+                        .ifBlank { "Account" }
+                    val accountName = rawAccountCandidate.ifBlank { issuer }
 
                     accounts += OnyxAccount(
                         id = "imp_ente_${now}_$i",

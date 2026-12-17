@@ -113,6 +113,14 @@
     <string name="detail_widget_toggle_title">إظهار هذا الحساب في الودجت</string>
     <string name="detail_widget_toggle_subtitle">اختصار سريع على الشاشة الرئيسية (بحد أقصى 3 حسابات)</string>
     <string name="widget_limit_reached_toast">الودجت تتسع لثلاثة حسابات فقط؛ أزل حساباً لإضافة هذا</string>
+    <string name="cd_customize_account_icon">تخصيص أيقونة الحساب</string>
+    <string name="icon_menu_add_photo">إضافة صورة</string>
+    <string name="icon_menu_replace_photo">استبدال الصورة</string>
+    <string name="icon_menu_use_brand">استخدام شعار %1$s</string>
+    <string name="icon_menu_remove">حذف</string>
+    <string name="account_icon_updated_toast">تم تحديث الأيقونة</string>
+    <string name="account_icon_error_toast">تعذّر تحميل الصورة المختارة</string>
+    <string name="account_icon_removed_toast">تمت الإعادة إلى الحرف الأول</string>
 
     <!-- Home Screen Widgets -->
     <string name="widget_large_label">Onyx · بطاقة كبيرة (3 حسابات)</string>
@@ -147,12 +155,18 @@
     <string name="manual_subtitle_new">أدخل بيانات حسابك يدوياً</string>
     <string name="manual_subtitle_edit">عدّل بيانات الحساب ثم احفظ</string>
     <string name="manual_section_account">بيانات الحساب</string>
+    <string name="manual_label_display_name">الاسم</string>
+    <string name="manual_placeholder_display_name">يظهر في القائمة (مثل: العمل، الشخصي)</string>
     <string name="manual_label_issuer">الجهة</string>
+    <string name="manual_placeholder_issuer">اسم الخدمة (مثل GitHub)</string>
     <string name="manual_label_account">الحساب</string>
     <string name="manual_placeholder_account">name@email.com</string>
     <string name="manual_label_secret">المفتاح</string>
-    <string name="manual_placeholder_secret">Base32 key</string>
+    <string name="manual_placeholder_secret">مفتاح Base32 أو رابط otpauth://</string>
     <string name="cd_toggle_secret_visibility">تبديل الرؤية</string>
+    <string name="manual_uri_autofilled_banner">تم التعرّف على %1$s · تعبئة الحساب والمفتاح والإعدادات تلقائياً</string>
+    <string name="manual_email_inferred_banner">تم استنتاج %1$s تلقائياً من نطاق البريد</string>
+    <string name="manual_raw_key_hint">المفاتيح الخام (Base32) تحتوي على أحرف عشوائية فقط ولا تحمل اسم الخدمة أو الحساب. اكتب اسم الجهة أو البريد أعلاه—أو الصق رابط otpauth://—للتعرّف التلقائي محلياً.</string>
     <string name="manual_section_advanced">الإعدادات المتقدمة</string>
     <string name="manual_label_type">النوع</string>
     <string name="manual_label_algorithm">الخوارزمية</string>

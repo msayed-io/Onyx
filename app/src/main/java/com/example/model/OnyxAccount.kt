@@ -10,8 +10,19 @@ data class OnyxAccount(
     val period: Int = 30,
     val addedDate: String = "",
     val type: String = TYPE_TOTP,
-    val counter: Long = 0L
+    val counter: Long = 0L,
+    val customIconPath: String? = null,
+    val customIconVersion: Int = 0,
+    val brandIconSuppressed: Boolean = false,
+    val displayName: String = ""
 ) {
+    val hasCustomPhoto: Boolean
+        get() = !customIconPath.isNullOrBlank()
+
+    /** Title shown to the user across Codes, Detail, Search, Trash, and Widgets (falls back to [issuer]). */
+    val displayTitle: String
+        get() = displayName.trim().ifEmpty { issuer }
+
     val isHotp: Boolean
         get() = type.equals(TYPE_HOTP, ignoreCase = true)
 
@@ -29,6 +40,7 @@ data class OnyxAccount(
 
     val badgeLetter: String
         get() = when {
+            displayName.trim().isNotEmpty() -> displayName.trim().take(1).uppercase()
             issuer.equals("GitLab", ignoreCase = true) -> "GL"
             issuer.isNotBlank() -> issuer.take(1).uppercase()
             accountName.isNotBlank() -> accountName.take(1).uppercase()

@@ -60,8 +60,9 @@ fun SearchScreen(
         accounts
     } else {
         accounts.filter {
-            it.issuer.contains(searchQuery, ignoreCase = true) ||
-                    it.accountName.contains(searchQuery, ignoreCase = true)
+            it.displayName.contains(searchQuery, ignoreCase = true) ||
+                it.issuer.contains(searchQuery, ignoreCase = true) ||
+                it.accountName.contains(searchQuery, ignoreCase = true)
         }
     }
 
