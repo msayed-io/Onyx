@@ -74,13 +74,11 @@ object WidgetAccountsResolver {
 
     private fun loadAuthoritativeActiveAccounts(context: Context): List<OnyxAccount>? {
         testAccountsProvider?.let { return it(context) }
+        inProcessAccounts?.let { return it }
         val diskResult = runCatching { AccountsStore(context).load() }
         if (diskResult.isSuccess) {
-            val loaded = diskResult.getOrDefault(emptyList())
-            if (loaded.isNotEmpty()) return loaded
-            // When in-process VM holds newly mutated accounts or store is legitimately empty
-            return inProcessAccounts ?: loaded
+            return diskResult.getOrDefault(emptyList())
         }
-        return inProcessAccounts
+        return null
     }
 }

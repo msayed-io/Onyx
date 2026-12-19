@@ -236,10 +236,7 @@ object OnyxWidgetRenderer {
         )
 
         if (active == null) {
-            rv.setImageViewBitmap(
-                R.id.widget_large_letter_img,
-                WidgetCanvasRenderer.getHeaderLetterBitmap(context, "")
-            )
+            rv.setViewVisibility(R.id.widget_large_letter_img, View.GONE)
             rv.setTextViewText(R.id.widget_large_issuer, context.getString(R.string.no_accounts))
             rv.setTextViewText(R.id.widget_large_user, "")
             rv.setViewVisibility(R.id.widget_large_user, View.GONE)
@@ -264,10 +261,7 @@ object OnyxWidgetRenderer {
             rv.setContentDescription(R.id.widget_large_stage, emptyCd)
             rv.setContentDescription(R.id.widget_large_unlock_btn, emptyCd)
         } else {
-            rv.setImageViewBitmap(
-                R.id.widget_large_letter_img,
-                WidgetCanvasRenderer.getHeaderLetterBitmap(context, active.badgeLetter)
-            )
+            rv.setViewVisibility(R.id.widget_large_letter_img, View.GONE)
             rv.setTextViewText(R.id.widget_large_issuer, active.issuer)
             if (!isCompact && active.accountName.isNotBlank()) {
                 rv.setTextViewText(R.id.widget_large_user, active.accountName)
@@ -373,10 +367,9 @@ object OnyxWidgetRenderer {
                 rv.setViewVisibility(slotId, View.VISIBLE)
                 rv.setImageViewBitmap(
                     imgId,
-                    WidgetCanvasRenderer.getSlotDotBitmap(
+                    WidgetCanvasRenderer.getSlotAvatarBitmap(
                         context = context,
-                        initial = slotAccount.circleInitial,
-                        accentColorArgb = slotAccount.accentColorArgb,
+                        account = slotAccount,
                         isActive = isActiveSlot,
                         isEmpty = false
                     )
@@ -455,7 +448,7 @@ object OnyxWidgetRenderer {
         } else {
             rv.setImageViewBitmap(
                 R.id.widget_small_letter_img,
-                WidgetCanvasRenderer.getHeaderLetterBitmap(context, active.badgeLetter)
+                WidgetCanvasRenderer.getHeaderAvatarBitmap(context, active)
             )
             rv.setTextViewText(R.id.widget_small_issuer, active.issuer)
 

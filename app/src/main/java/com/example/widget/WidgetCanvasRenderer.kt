@@ -13,8 +13,13 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.util.DisplayMetrics
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.core.content.res.ResourcesCompat
 import com.example.R
+import com.example.brandicons.BrandIconRegistry
+import com.example.brandicons.BrandIconSpec
+import com.example.brandicons.BrandVectorPathCache
+import com.example.data.AccountIconBitmapCache
 import com.example.ui.components.computeDisplayedProgress
 import com.example.ui.components.computeTimerGlowStops
 import java.util.concurrent.ConcurrentHashMap
@@ -51,6 +56,13 @@ object WidgetCanvasRenderer {
     private const val COLOR_LETTER_BORDER = 0x29FFFFFF // rgba(255,255,255,.16)
     private const val COLOR_LETTER_TEXT = 0xFFF6EDE4.toInt()
     private const val COLOR_DOT_EMPTY = 0xFF2A2420.toInt()
+    private const val COLOR_AVATAR_GRADIENT_TOP = 0xFF2A2420.toInt()
+    private const val COLOR_AVATAR_GRADIENT_BOTTOM = 0xFF201410.toInt()
+    private const val COLOR_AVATAR_BORDER_TOP = 0x33FFFFFF
+    private const val COLOR_AVATAR_BORDER_BOTTOM = 0x14DA5A16
+    private const val COLOR_SLOT_ACTIVE_BORDER_TOP = 0xCCFF9A57.toInt()
+    private const val COLOR_SLOT_ACTIVE_BORDER_BOTTOM = 0x66DA5A16
+    private const val MAX_AVATAR_CACHE_ENTRIES = 96
 
     private const val COLOR_HI_DEFAULT = 0xFFFFFFFF.toInt()
     private const val COLOR_EDGE_DEFAULT = 0xFFFF9A57.toInt()
@@ -63,7 +75,9 @@ object WidgetCanvasRenderer {
     private val cardBgCache = ConcurrentHashMap<String, Bitmap>()
     private val unlockIconCache = ConcurrentHashMap<String, Bitmap>()
     private val headerLetterCache = ConcurrentHashMap<String, Bitmap>()
+    private val headerAvatarCache = ConcurrentHashMap<String, Bitmap>()
     private val slotDotCache = ConcurrentHashMap<String, Bitmap>()
+    private val slotAvatarCache = ConcurrentHashMap<String, Bitmap>()
 
     @Volatile
     private var cachedBoldTypeface: Typeface? = null
@@ -72,7 +86,9 @@ object WidgetCanvasRenderer {
         cardBgCache.clear()
         unlockIconCache.clear()
         headerLetterCache.clear()
+        headerAvatarCache.clear()
         slotDotCache.clear()
+        slotAvatarCache.clear()
     }
 
     internal fun getBoldTypeface(context: Context): Typeface {
@@ -290,6 +306,181 @@ object WidgetCanvasRenderer {
     }
 
     /**
+     * Renders the 26dp header avatar badge in priority order:
+     *  1. Custom local photo (`customIconPath` + `customIconVersion`),
+     *  2. Bundled offline brand vector icon (`brandId`, when not suppressed),
+     *  3. Classic obsidian & copper initial letter fallback.
+     */
+    fun getHeaderAvatarBitmap(context: Context, account: WidgetAccountSummary): Bitmap {
+        val customPath = account.customIconPath
+        if (!customPath.isNullOrBlank()) {
+            val cacheKey = "C|${account.id}|$customPath|${account.customIconVersion}"
+            headerAvatarCache[cacheKey]?.let { if (!it.isRecycled) return it }
+            val photo = AccountIconBitmapCache.loadOrGet(customPath, account.customIconVersion)
+            if (photo != null && !photo.isRecycled) {
+                val size = 52 // 26dp at 2x
+                val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).apply {
+                    density = BITMAP_DENSITY_2X
+                }
+                val canvas = Canvas(bitmap)
+                val cx = size * 0.5f
+                val cy = size * 0.5f
+                val r = size * 0.5f - 1f
+                drawCircularCustomPhoto(
+                    canvas = canvas,
+                    cx = cx,
+                    cy = cy,
+                    radius = r,
+                    photo = photo,
+                    borderTopColor = COLOR_AVATAR_BORDER_TOP,
+                    borderBottomColor = COLOR_AVATAR_BORDER_BOTTOM,
+                    borderStrokeWidth = 1.5f
+                )
+                if (headerAvatarCache.size >= MAX_AVATAR_CACHE_ENTRIES) headerAvatarCache.clear()
+                headerAvatarCache[cacheKey] = bitmap
+                return bitmap
+            }
+        }
+
+        val brand = if (!account.brandIconSuppressed) {
+            account.brandId?.let { BrandIconRegistry.findById(it) }
+        } else {
+            null
+        }
+        if (brand != null) {
+            val cacheKey = "B|${brand.id}"
+            headerAvatarCache[cacheKey]?.let { if (!it.isRecycled) return it }
+            val size = 52 // 26dp at 2x
+            val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).apply {
+                density = BITMAP_DENSITY_2X
+            }
+            val canvas = Canvas(bitmap)
+            val cx = size * 0.5f
+            val cy = size * 0.5f
+            val r = size * 0.5f - 1f
+            drawBrandVectorCircle(
+                canvas = canvas,
+                cx = cx,
+                cy = cy,
+                radius = r,
+                brand = brand,
+                isActiveSlot = false,
+                rimWidth = 1.5f,
+                iconFraction = 0.56f
+            )
+            if (headerAvatarCache.size >= MAX_AVATAR_CACHE_ENTRIES) headerAvatarCache.clear()
+            headerAvatarCache[cacheKey] = bitmap
+            return bitmap
+        }
+
+        return getHeaderLetterBitmap(context, account.badgeLetter)
+    }
+
+    /**
+     * Renders one 42dp slot circle (`.av`):
+     * - Empty placeholder: 30dp `#2A2420` circle @ 0.42 opacity
+     * - Custom photo / Brand vector icon when available, with active/inactive scale & emphasis
+     * - Fallback: initial letter + deterministic accent dot (`getSlotDotBitmap`).
+     */
+    fun getSlotAvatarBitmap(
+        context: Context,
+        account: WidgetAccountSummary?,
+        isActive: Boolean,
+        isEmpty: Boolean
+    ): Bitmap {
+        if (isEmpty || account == null) {
+            return getSlotDotBitmap(
+                context = context,
+                initial = "",
+                accentColorArgb = 0,
+                isActive = false,
+                isEmpty = true
+            )
+        }
+
+        val box = 84 // 42dp at 2x
+        val cx = box * 0.5f
+        val cy = box * 0.5f
+        val radius = if (isActive) 33.6f else 30f // 16.8dp vs 15dp
+        val layerAlpha = if (isActive) 255 else 118 // active full opacity, inactive ~46%
+
+        val customPath = account.customIconPath
+        if (!customPath.isNullOrBlank()) {
+            val cacheKey = "C|${account.id}|$customPath|${account.customIconVersion}|$isActive"
+            slotAvatarCache[cacheKey]?.let { if (!it.isRecycled) return it }
+            val photo = AccountIconBitmapCache.loadOrGet(customPath, account.customIconVersion)
+            if (photo != null && !photo.isRecycled) {
+                val bitmap = Bitmap.createBitmap(box, box, Bitmap.Config.ARGB_8888).apply {
+                    density = BITMAP_DENSITY_2X
+                }
+                val canvas = Canvas(bitmap)
+                val saveCount = if (layerAlpha < 255) {
+                    @Suppress("DEPRECATION")
+                    canvas.saveLayerAlpha(0f, 0f, box.toFloat(), box.toFloat(), layerAlpha)
+                } else {
+                    -1
+                }
+                drawCircularCustomPhoto(
+                    canvas = canvas,
+                    cx = cx,
+                    cy = cy,
+                    radius = radius,
+                    photo = photo,
+                    borderTopColor = if (isActive) COLOR_SLOT_ACTIVE_BORDER_TOP else COLOR_AVATAR_BORDER_TOP,
+                    borderBottomColor = if (isActive) COLOR_SLOT_ACTIVE_BORDER_BOTTOM else COLOR_AVATAR_BORDER_BOTTOM,
+                    borderStrokeWidth = if (isActive) 2.4f else 1.5f
+                )
+                if (saveCount >= 0) canvas.restoreToCount(saveCount)
+                if (slotAvatarCache.size >= MAX_AVATAR_CACHE_ENTRIES) slotAvatarCache.clear()
+                slotAvatarCache[cacheKey] = bitmap
+                return bitmap
+            }
+        }
+
+        val brand = if (!account.brandIconSuppressed) {
+            account.brandId?.let { BrandIconRegistry.findById(it) }
+        } else {
+            null
+        }
+        if (brand != null) {
+            val cacheKey = "B|${brand.id}|$isActive"
+            slotAvatarCache[cacheKey]?.let { if (!it.isRecycled) return it }
+            val bitmap = Bitmap.createBitmap(box, box, Bitmap.Config.ARGB_8888).apply {
+                density = BITMAP_DENSITY_2X
+            }
+            val canvas = Canvas(bitmap)
+            val saveCount = if (layerAlpha < 255) {
+                @Suppress("DEPRECATION")
+                canvas.saveLayerAlpha(0f, 0f, box.toFloat(), box.toFloat(), layerAlpha)
+            } else {
+                -1
+            }
+            drawBrandVectorCircle(
+                canvas = canvas,
+                cx = cx,
+                cy = cy,
+                radius = radius,
+                brand = brand,
+                isActiveSlot = isActive,
+                rimWidth = if (isActive) 2.4f else 1.5f,
+                iconFraction = 0.56f
+            )
+            if (saveCount >= 0) canvas.restoreToCount(saveCount)
+            if (slotAvatarCache.size >= MAX_AVATAR_CACHE_ENTRIES) slotAvatarCache.clear()
+            slotAvatarCache[cacheKey] = bitmap
+            return bitmap
+        }
+
+        return getSlotDotBitmap(
+            context = context,
+            initial = account.circleInitial,
+            accentColorArgb = account.accentColorArgb,
+            isActive = isActive,
+            isEmpty = false
+        )
+    }
+
+    /**
      * Renders one 42dp slot circle (`.av`):
      * - Empty placeholder: 30dp `#2A2420` circle @ 0.42 opacity
      * - Inactive account: 30dp accent circle + initial @ 0.42 opacity
@@ -348,6 +539,145 @@ object WidgetCanvasRenderer {
 
         slotDotCache[key] = bitmap
         return bitmap
+    }
+
+    private fun drawCircularCustomPhoto(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        radius: Float,
+        photo: Bitmap,
+        borderTopColor: Int,
+        borderBottomColor: Int,
+        borderStrokeWidth: Float
+    ) {
+        val clipPath = Path().apply { addCircle(cx, cy, radius, Path.Direction.CW) }
+        canvas.save()
+        canvas.clipPath(clipPath)
+
+        val backdropPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = COLOR_AVATAR_GRADIENT_TOP
+        }
+        canvas.drawCircle(cx, cy, radius, backdropPaint)
+
+        val pw = photo.width.toFloat().coerceAtLeast(1f)
+        val ph = photo.height.toFloat().coerceAtLeast(1f)
+        val diameter = radius * 2f
+        val scale = max(diameter / pw, diameter / ph)
+        val drawW = pw * scale
+        val drawH = ph * scale
+        val dst = RectF(
+            cx - drawW * 0.5f,
+            cy - drawH * 0.5f,
+            cx + drawW * 0.5f,
+            cy + drawH * 0.5f
+        )
+        val photoPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        canvas.drawBitmap(photo, null, dst, photoPaint)
+        canvas.restore()
+
+        val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = borderStrokeWidth
+            shader = LinearGradient(
+                cx, cy - radius, cx, cy + radius,
+                intArrayOf(borderTopColor, borderBottomColor),
+                null,
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawCircle(cx, cy, radius - borderStrokeWidth * 0.5f, rimPaint)
+    }
+
+    private fun drawBrandVectorCircle(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        radius: Float,
+        brand: BrandIconSpec,
+        isActiveSlot: Boolean,
+        rimWidth: Float,
+        iconFraction: Float
+    ) {
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            shader = LinearGradient(
+                cx, cy - radius, cx, cy + radius,
+                intArrayOf(COLOR_AVATAR_GRADIENT_TOP, COLOR_AVATAR_GRADIENT_BOTTOM),
+                null,
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawCircle(cx, cy, radius, bgPaint)
+
+        val glowAlpha = if (isActiveSlot) 0.22f else 0.16f
+        val glowCenter = withAlphaArgb(brand.brandColorArgb, glowAlpha)
+        val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            shader = RadialGradient(
+                cx - radius * 0.5f,
+                cy - radius * 0.5f,
+                (radius * 1.6f).coerceAtLeast(1f),
+                intArrayOf(glowCenter, 0x00000000),
+                null,
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawCircle(cx, cy, radius, glowPaint)
+
+        val rimTop = if (isActiveSlot) {
+            withAlphaArgb(brand.brandColorArgb, 0.58f)
+        } else {
+            withAlphaArgb(brand.brandColorArgb, 0.34f)
+        }
+        val rimBottom = if (isActiveSlot) {
+            COLOR_SLOT_ACTIVE_BORDER_BOTTOM
+        } else {
+            COLOR_AVATAR_BORDER_BOTTOM
+        }
+        val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = rimWidth
+            shader = LinearGradient(
+                cx, cy - radius, cx, cy + radius,
+                intArrayOf(rimTop, rimBottom),
+                null,
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawCircle(cx, cy, radius - rimWidth * 0.5f, rimPaint)
+
+        val parsedLayers = BrandVectorPathCache.getOrParse(brand)
+        val viewport = brand.viewportSize.coerceAtLeast(1f)
+        val iconSide = radius * 2f * iconFraction
+        val scaleFactor = iconSide / viewport
+        val dx = cx - iconSide * 0.5f
+        val dy = cy - iconSide * 0.5f
+
+        canvas.save()
+        canvas.translate(dx, dy)
+        canvas.scale(scaleFactor, scaleFactor)
+        for (layer in parsedLayers) {
+            val layerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = layer.spec.colorArgb.toInt()
+                if (layer.spec.isStroke) {
+                    style = Paint.Style.STROKE
+                    strokeWidth = layer.spec.strokeWidth
+                    strokeCap = if (layer.spec.strokeCapRound) Paint.Cap.ROUND else Paint.Cap.BUTT
+                    strokeJoin = Paint.Join.ROUND
+                } else {
+                    style = Paint.Style.FILL
+                }
+            }
+            canvas.drawPath(layer.path.asAndroidPath(), layerPaint)
+        }
+        canvas.restore()
+    }
+
+    private fun withAlphaArgb(argb: Long, alpha: Float): Int {
+        val a = (alpha.coerceIn(0f, 1f) * 255f).roundToInt().coerceIn(0, 255)
+        return (a shl 24) or (argb.toInt() and 0x00FFFFFF)
     }
 
     /**

@@ -97,7 +97,7 @@ class OnyxWidgetStage3Test {
 
         assertEquals("GitHub", inflatedLarge0.findViewById<TextView>(R.id.widget_large_issuer).text.toString())
         assertEquals("octocat@github.com", inflatedLarge0.findViewById<TextView>(R.id.widget_large_user).text.toString())
-        assertNotNull(inflatedLarge0.findViewById<ImageView>(R.id.widget_large_letter_img).drawable)
+        assertEquals(View.GONE, inflatedLarge0.findViewById<View>(R.id.widget_large_letter_img).visibility)
         assertNotNull(inflatedLarge0.findViewById<ImageView>(R.id.widget_slot_0_img).drawable)
         assertNotNull(inflatedLarge0.findViewById<ImageView>(R.id.widget_slot_1_img).drawable)
         assertNotNull(inflatedLarge0.findViewById<ImageView>(R.id.widget_slot_2_img).drawable)

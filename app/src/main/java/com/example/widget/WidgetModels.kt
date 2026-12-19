@@ -1,5 +1,6 @@
 package com.example.widget
 
+import com.example.brandicons.BrandIconRegistry
 import com.example.model.OnyxAccount
 import kotlin.math.abs
 
@@ -13,7 +14,11 @@ data class WidgetAccountSummary(
     val accountName: String,
     val badgeLetter: String,
     val circleInitial: String,
-    val accentColorArgb: Int
+    val accentColorArgb: Int,
+    val brandId: String? = null,
+    val customIconPath: String? = null,
+    val customIconVersion: Int = 0,
+    val brandIconSuppressed: Boolean = false
 )
 
 data class WidgetResolvedState(
@@ -41,13 +46,22 @@ object WidgetAccountSummaryMapper {
         val badge = account.badgeLetter
         val circle = badge.take(2)
         val paletteIndex = (abs(stableHash(account.id)) % ACCENT_PALETTE.size)
+        val matchedBrandId = if (!account.brandIconSuppressed) {
+            BrandIconRegistry.match(account)?.id
+        } else {
+            null
+        }
         return WidgetAccountSummary(
             id = account.id,
             issuer = displayIssuer,
             accountName = account.accountName,
             badgeLetter = badge,
             circleInitial = circle,
-            accentColorArgb = ACCENT_PALETTE[paletteIndex]
+            accentColorArgb = ACCENT_PALETTE[paletteIndex],
+            brandId = matchedBrandId,
+            customIconPath = account.customIconPath,
+            customIconVersion = account.customIconVersion,
+            brandIconSuppressed = account.brandIconSuppressed
         )
     }
 
